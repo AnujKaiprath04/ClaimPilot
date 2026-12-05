@@ -29,7 +29,10 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # longer ids are cut to fit the old columns
     op.alter_column('agent_steps', 'prompt_version', type_=sa.String(length=60),
-                    existing_type=sa.String(length=300), existing_nullable=True, comment=None)
+                    existing_type=sa.String(length=300), existing_nullable=True, comment=None,
+                    postgresql_using='left(prompt_version, 60)')
     op.alter_column('agent_steps', 'model', type_=sa.String(length=100),
-                    existing_type=sa.String(length=300), existing_nullable=True, comment=None)
+                    existing_type=sa.String(length=300), existing_nullable=True, comment=None,
+                    postgresql_using='left(model, 100)')

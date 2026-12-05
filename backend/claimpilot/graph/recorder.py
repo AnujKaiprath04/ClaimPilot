@@ -4,25 +4,33 @@ for the moments that matter (decided, sent to review, finalised)."""
 
 from __future__ import annotations
 
+import threading
 import uuid
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from claimpilot.agents.decision.models import ClaimDecision, FinalOutcome, ReviewAction, ReviewInput
+from claimpilot.agents.extract.models import ClaimExtraction
+from claimpilot.agents.policy.models import PolicyAssessment
 from claimpilot.audit import AuditEvent, record
 from claimpilot.db.models import (
     ActorType,
     AgentStep,
     Claim,
+    Document,
+    ExtractedField,
     ReviewActionType,
     StepStatus,
 )
 from claimpilot.db.models import ReviewAction as ReviewActionRow
-from claimpilot.domain import ClaimStatus, Route
+from claimpilot.domain import ClaimForm, ClaimStatus, Route
+from claimpilot.fraud.agent import FraudAssessment
 from claimpilot.graph.state import StepLog, Usage
 
 AGENT_ID = "claim_graph@v1"
@@ -38,6 +46,9 @@ FINAL_STATUS = {
 class DbRecorder:
     open_session: Callable[[], AbstractContextManager[Session]]
     """Returns a transactional session scope (commits on exit)."""
+    review_sla_hours: int = 24
+    _lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
+    _sequences: dict[uuid.UUID, int] = field(default_factory=dict, init=False, repr=False)
 
     @staticmethod
     def _claim(session: Session, claim_id: str) -> Claim:
@@ -46,23 +57,31 @@ class DbRecorder:
             raise LookupError(f"claim {claim_id} is not in the database")
         return claim
 
+    def _next_sequence(self, s: Session, run: uuid.UUID) -> int:
+        """Parallel nodes (policy, fraud) record at the same moment, so sequence
+        numbers are handed out under a lock rather than read from the table."""
+        with self._lock:
+            if run not in self._sequences:
+                self._sequences[run] = (
+                    s.scalar(
+                        select(func.coalesce(func.max(AgentStep.sequence), 0)).where(
+                            AgentStep.run_id == run
+                        )
+                    )
+                    or 0
+                )
+            self._sequences[run] += 1
+            return self._sequences[run]
+
     def step(self, claim_id: str, run_id: str, log: StepLog) -> None:
         with self.open_session() as s:
             claim = self._claim(s, claim_id)
             run = uuid.UUID(run_id)
-            seq = (
-                s.scalar(
-                    select(func.coalesce(func.max(AgentStep.sequence), 0)).where(
-                        AgentStep.run_id == run
-                    )
-                )
-                or 0
-            )
             s.add(
                 AgentStep(
                     claim_id=claim.id,
                     run_id=run,
-                    sequence=seq + 1,
+                    sequence=self._next_sequence(s, run),
                     node=log.node,
                     status=StepStatus(log.status),
                     input={"claim_id": claim_id},
@@ -80,9 +99,52 @@ class DbRecorder:
             )
             s.flush()
 
-    def decided(self, claim_id: str, decision: ClaimDecision, usage: Usage) -> None:
+    def extracted(self, claim_id: str, extraction: ClaimExtraction) -> None:
+        """Extracted fields with confidence and box, one row each, per uploaded document.
+        Documents are matched by stored file name (`<document id>.<ext>`)."""
         with self.open_session() as s:
             claim = self._claim(s, claim_id)
+            docs = {
+                str(d.id): d
+                for d in s.scalars(select(Document).where(Document.claim_id == claim.id))
+            }
+            for ext in extraction.documents:
+                if isinstance(ext.content, ClaimForm):
+                    claim.claimed_amount = ext.content.claimed_amount
+                doc = docs.get(Path(ext.file_name).stem)
+                if doc is None:
+                    continue
+                doc.document_type = ext.document_type
+                version = ext.prompt_id or "none"
+                for f in ext.fields:
+                    s.add(
+                        ExtractedField(
+                            claim_id=claim.id,
+                            document_id=doc.id,
+                            field_path=f.path,
+                            value={"value": f.value, "band": f.band.value, "match": f.match},
+                            confidence=f.confidence,
+                            bbox=f.bbox.model_dump(mode="json") if f.bbox else None,
+                            extractor_version=version[:60],
+                        )
+                    )
+            s.flush()
+
+    def decided(
+        self,
+        claim_id: str,
+        decision: ClaimDecision,
+        usage: Usage,
+        policy: PolicyAssessment | None = None,
+        fraud: FraudAssessment | None = None,
+    ) -> None:
+        with self.open_session() as s:
+            claim = self._claim(s, claim_id)
+            claim.ai_result = {
+                "decision": decision.model_dump(mode="json"),
+                "policy": policy.model_dump(mode="json") if policy else None,
+                "fraud": fraud.model_dump(mode="json") if fraud else None,
+            }
             claim.ai_decision = decision.decision
             claim.ai_payable_amount = decision.payable_amount if decision.decision else None
             claim.ai_confidence = decision.confidence.overall if decision.confidence else None
@@ -93,11 +155,11 @@ class DbRecorder:
                 usage.tokens,
                 usage.cost_inr,
             )
-            claim.status = (
-                ClaimStatus.IN_REVIEW
-                if decision.route is Route.HUMAN_REVIEW
-                else ClaimStatus.PROCESSING
-            )
+            if decision.route is Route.HUMAN_REVIEW:
+                claim.status = ClaimStatus.IN_REVIEW
+                claim.sla_due_at = datetime.now(UTC) + timedelta(hours=self.review_sla_hours)
+            else:
+                claim.status = ClaimStatus.PROCESSING
             record(
                 s,
                 AuditEvent(

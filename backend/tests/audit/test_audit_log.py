@@ -52,10 +52,15 @@ def _claim(session: Session) -> Claim:
 
 
 def test_insert_builds_a_hash_chain(db_session: Session) -> None:
+    last = db_session.execute(text("SELECT id, row_hash FROM audit_log ORDER BY id DESC LIMIT 1"))
+    previous = last.first()  # other test modules may have written events already
     first = record(db_session, _event(1))
     second = record(db_session, _event(2))
     assert second.id == first.id + 1
-    assert first.id == 1 and first.prev_hash == "0" * 64  # genesis row
+    if previous is None:
+        assert first.id == 1 and first.prev_hash == "0" * 64  # genesis row
+    else:
+        assert first.id == previous.id + 1 and first.prev_hash == previous.row_hash
     assert second.prev_hash == first.row_hash
     assert len(second.row_hash) == 64 and second.row_hash != first.row_hash
     result = verify_chain(db_session)

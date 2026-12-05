@@ -27,6 +27,10 @@ dependencies = [
     "scikit-learn>=1.9.1",
     "langgraph>=1.2.25",
     "langgraph-checkpoint-postgres>=3.2.1",
+    "fastapi[standard-no-fastapi-cloud-cli]>=0.165.1",
+    "uvicorn>=0.55.0",
+    "python-multipart>=0.0.34",
+    "pyjwt>=2.15.1",
 ]
 
 [dependency-groups]

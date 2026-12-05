@@ -16,6 +16,7 @@ from claimpilot.agents.policy.agent import PolicyAgent
 from claimpilot.config import Settings
 from claimpilot.fraud.agent import FraudAgent
 from claimpilot.fraud.model import DEFAULT_MODEL_DIR, FraudModel
+from claimpilot.fraud.similarity import ClaimHistory
 from claimpilot.graph.pipeline import ClaimGraph, Limits, Services, StepRecorder
 from claimpilot.graph.router import RouterConfig
 from claimpilot.graph.serde import serializer
@@ -59,14 +60,15 @@ def build_services(
     retriever: Retriever | None = None,
     fraud_model_dir: Path = DEFAULT_MODEL_DIR,
     recorder: StepRecorder | None = None,
+    fraud_history: ClaimHistory | None = None,
 ) -> Services:
     llm = llm or build_client(settings)
     retriever = retriever or Retriever.in_memory(load_wording(), default_embedder())
-    fraud = (
-        FraudAgent(FraudModel.load(fraud_model_dir))
-        if (fraud_model_dir / "meta.json").is_file()
-        else None
-    )
+    fraud = None
+    if (fraud_model_dir / "meta.json").is_file():
+        fraud = FraudAgent(FraudModel.load(fraud_model_dir))
+        if fraud_history is not None:
+            fraud.history = fraud_history
     return Services(
         extractor=ExtractionAgent.from_settings(settings, llm),
         policy_agent=PolicyAgent.from_settings(settings, llm, retriever),

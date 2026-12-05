@@ -6,8 +6,11 @@ from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEV_JWT_SECRET = "dev-only-change-me-dev-only-change-me"  # noqa: S105 - refused outside dev
+DEV_SEED_PASSWORD = "claimpilot-dev"  # noqa: S105 - documented local demo password
 
 
 class Settings(BaseSettings):
@@ -49,12 +52,40 @@ class Settings(BaseSettings):
     auto_reject_enabled: bool = False
     """If false (default) a person signs every rejection; if true, rule-only
     rejections (waiting periods, policy not in force) can be automatic."""
-    checkpoint_backend: Literal["memory", "postgres"] = "memory"
+    checkpoint_backend: Literal["memory", "postgres"] = "postgres"
     """Where paused claims (waiting for a reviewer) are saved."""
     usd_to_inr: Decimal = Decimal("88.0")
 
     # Storage
     document_store_dir: str = "data/uploads"
+
+    # API (Phase 6)
+    jwt_secret: SecretStr = SecretStr(DEV_JWT_SECRET)
+    """Signs login tokens. The development default is refused outside local/test."""
+    jwt_expiry_minutes: int = Field(default=480, ge=5)
+    cors_origins: str = "http://localhost:5173"
+    """Comma-separated browser origins allowed to call the API (the Vite dev server)."""
+    max_upload_mb: int = Field(default=10, ge=1, le=50)
+    max_files_per_claim: int = Field(default=6, ge=3, le=20)
+    review_sla_hours: int = Field(default=24, ge=1)
+    """A claim sent to a person should be decided within this many hours."""
+    seed_password: SecretStr = SecretStr(DEV_SEED_PASSWORD)
+    """Password for the demo users created by `make seed` (refused outside local/test)."""
+    worker_threads: int = Field(default=2, ge=1, le=16)
+    """Claims processed at the same time by the API process."""
+
+    @model_validator(mode="after")
+    def _real_secret_outside_dev(self) -> Settings:
+        if (
+            self.app_env not in ("local", "test")
+            and self.jwt_secret.get_secret_value() == DEV_JWT_SECRET
+        ):
+            raise ValueError("set JWT_SECRET to a long random value outside local development")
+        return self
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
     @field_validator("anthropic_api_key", "groq_api_key", mode="before")
     @classmethod

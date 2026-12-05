@@ -48,10 +48,10 @@ from claimpilot.agents.decision.models import (
 from claimpilot.agents.extract.agent import ExtractionAgent
 from claimpilot.agents.extract.models import ClaimExtraction, ExtractionStatus
 from claimpilot.agents.policy.agent import PolicyAgent
-from claimpilot.agents.policy.models import AssessmentStatus
+from claimpilot.agents.policy.models import AssessmentStatus, PolicyAssessment
 from claimpilot.config import Settings
 from claimpilot.domain import ClaimDocuments, Decision, HospitalBill, Policy, Route
-from claimpilot.fraud.agent import FraudAgent
+from claimpilot.fraud.agent import FraudAgent, FraudAssessment
 from claimpilot.graph.router import RouterConfig, route
 from claimpilot.graph.serde import serializer
 from claimpilot.graph.state import ClaimInput, ClaimState, StepLog, Usage
@@ -98,7 +98,16 @@ class StepRecorder(Protocol):
 
     def step(self, claim_id: str, run_id: str, log: StepLog) -> None: ...
 
-    def decided(self, claim_id: str, decision: ClaimDecision, usage: Usage) -> None: ...
+    def extracted(self, claim_id: str, extraction: ClaimExtraction) -> None: ...
+
+    def decided(
+        self,
+        claim_id: str,
+        decision: ClaimDecision,
+        usage: Usage,
+        policy: PolicyAssessment | None,
+        fraud: FraudAssessment | None,
+    ) -> None: ...
 
     def finished(
         self, claim_id: str, outcome: FinalOutcome, review: ReviewInput | None
@@ -257,6 +266,8 @@ class ClaimGraph:
         if result.content is None and fraud is not None and bill is not None:
             fraud.remember(claim.claim_id, claim.member_id, bill)
             summary["bill_remembered_for_duplicate_search"] = True
+        if self.services.recorder is not None:
+            self.services.recorder.extracted(claim.claim_id, result)
         status = "succeeded" if result.content is not None else "escalated"
         return {"extraction": result}, status, summary
 
@@ -331,7 +342,11 @@ class ClaimGraph:
         rec = self.services.recorder
         if rec is not None:
             rec.decided(
-                state["claim"].claim_id, d, (state.get("usage") or Usage()) + Usage.of(budget)
+                state["claim"].claim_id,
+                d,
+                (state.get("usage") or Usage()) + Usage.of(budget),
+                state.get("policy_assessment"),
+                state.get("fraud"),
             )
         return {"decision": d}, "succeeded", {"source": explanation.source}
 

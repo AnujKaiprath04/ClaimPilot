@@ -1,1 +1,1 @@
-"""app package. Implemented in a later phase (see README roadmap)."""
+"""FastAPI application: REST + server-sent events over the claim graph."""

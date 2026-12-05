@@ -5,7 +5,7 @@ N ?= 300
 SEED ?= 42
 
 .PHONY: help setup up down db-up db-reset migrate migration db-check lint fmt typecheck \
-        test test-unit cov check generate generate-sample eval-extract eval-extract-offline ingest-policy eval-policy eval-policy-offline train-fraud eval-fraud mlflow-ui eval-pipeline eval-pipeline-offline clean
+        test test-unit cov check generate generate-sample eval-extract eval-extract-offline ingest-policy eval-policy eval-policy-offline train-fraud eval-fraud mlflow-ui eval-pipeline eval-pipeline-offline api seed client clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -99,6 +99,16 @@ eval-pipeline-offline: ## Whole claim graph, answer-key LLM, simulated reviewer.
 
 eval-pipeline: ## Whole claim graph with live LLMs (needs keys in your local .env): make eval-pipeline EVAL_N=30
 	uv run python -m claimpilot.evaluation.pipeline --n $(or $(EVAL_N),30)
+
+api: ## Run the API with auto-reload at http://localhost:8000 (docs at /docs)
+	uv run uvicorn claimpilot.app.main:app --reload --port 8000
+
+seed: ## Create demo users and load the synthetic policies (after make migrate and make generate)
+	uv run python -m claimpilot.app.seed
+
+client: ## Regenerate frontend/openapi.json and the TypeScript API types from the backend
+	uv run python -m claimpilot.app.openapi
+	cd frontend && npm install --no-audit --no-fund && npm run generate:api && npm run typecheck
 
 clean: ## Remove caches and generated data
 	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov data/synthetic data/synthetic-sample

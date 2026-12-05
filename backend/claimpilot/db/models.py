@@ -120,6 +120,7 @@ class PolicyRecord(TimestampMixin, Base):
     product_code: Mapped[str] = mapped_column(String(40))
     insurer_name: Mapped[str] = mapped_column(String(200))
     holder_name: Mapped[str] = mapped_column(String(200))
+    holder_phone: Mapped[str] = mapped_column(String(30), server_default="")
     sum_insured: Mapped[Decimal] = mapped_column(_money())
     inception_date: Mapped[date] = mapped_column(Date)
     period_start: Mapped[date] = mapped_column(Date)
@@ -157,6 +158,9 @@ class Claim(TimestampMixin, Base):
     ai_payable_amount: Mapped[Decimal | None] = mapped_column(_money())
     route: Mapped[Route | None] = mapped_column(_enum(Route, "route"))
     risk_score: Mapped[float | None] = mapped_column(Float)
+    ai_result: Mapped[Json | None] = mapped_column(
+        comment="Recommendation, policy findings and fraud assessment, as the reviewer sees them"
+    )
 
     # Final outcome (AI auto-resolution or human reviewer)
     final_decision: Mapped[Decision | None] = mapped_column(_enum(Decision, "decision"))
@@ -344,3 +348,22 @@ class AuditLog(Base):
     )
     prev_hash: Mapped[str] = mapped_column(String(64), server_default=FetchedValue())
     row_hash: Mapped[str] = mapped_column(String(64), unique=True, server_default=FetchedValue())
+
+
+class BillFingerprint(Base):
+    """Every hospital bill the system has read, for duplicate-bill search.
+
+    Lines are stored as (description, amount) pairs so a new bill can be
+    compared with earlier ones from the same hospital without re-reading files.
+    """
+
+    __tablename__ = "bill_fingerprints"
+
+    claim_number: Mapped[str] = mapped_column(String(40), primary_key=True)
+    member_id: Mapped[str] = mapped_column(String(40))
+    hospital_id: Mapped[str] = mapped_column(String(40), index=True)
+    bill_number: Mapped[str] = mapped_column(String(60))
+    admission_date: Mapped[date] = mapped_column(Date)
+    gross_amount: Mapped[Decimal] = mapped_column(_money())
+    lines: Mapped[Json]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -46,6 +46,8 @@ flowchart LR
 | `backend/claimpilot/fraud` + `models/fraud` | Fraud model: 15 investigator-style features, XGBoost with per-claim SHAP explanations, rule flags, duplicate-bill search over earlier claims. A high score routes to a human; it never rejects. |
 | `backend/claimpilot/agents/decision` | Decision agent: combines policy and fraud results into one cited recommendation; an LLM writes the reviewer summary and claimant message, which are checked against the facts. |
 | `backend/claimpilot/graph` | LangGraph claim graph: extraction, then policy and fraud in parallel, decision, confidence router, pause for a human reviewer and resume (checkpointed in memory or Postgres), per-claim budgets, every step recorded. |
+| `backend/claimpilot/app` | FastAPI: JWT login with claimant / reviewer / admin roles, claim upload, live progress over server-sent events, review queue and review answers, claim detail, audit trail, ops summary. |
+| `frontend/src/api` | TypeScript client generated from the API's OpenAPI document (`make client`). |
 | `backend/prompts` | Versioned prompt files (`extract/*.v1.md`, `policy/judge.v1.md`, `decision/explain.v1.md`). |
 | `backend/claimpilot/evaluation` | Extraction, policy, fraud and end-to-end pipeline evals (field accuracy, box IoU, decision and payable accuracy, citation checks, retrieval recall, PR-AUC, cost, latency), live or offline (`--oracle`). |
 | `data/claimgen` | Synthetic data generator: 300 claims across 12 scenarios (15% fraud), rendered as PDFs in three hospital layouts plus degraded "scans", with a bounding box for every printed field. |
@@ -121,6 +123,29 @@ reviewer who knows the answer key, so pause and resume are exercised too. The re
 safety numbers: how accurate the automatic decisions are and whether any fraud was paid out
 automatically ([offline report](eval/reports/pipeline-oracle-n300.md)).
 
+### API
+
+```bash
+make migrate && make seed   # tables, demo users, the 300 synthetic policies
+make api                    # http://localhost:8000/docs
+make client                 # regenerate frontend/openapi.json and the TypeScript types
+```
+
+Demo users (local only, password `claimpilot-dev` from `SEED_PASSWORD`):
+`claimant@claimpilot.local`, `reviewer@claimpilot.local`, `admin@claimpilot.local`.
+
+| Endpoint | Who | What |
+|---|---|---|
+| `POST /api/auth/login` | anyone | email + password, returns a token |
+| `POST /api/claims` | claimant | upload the claim's documents; processing starts in the background |
+| `GET /api/claims/{n}/events` | owner, staff | live progress (server-sent events), one event per graph step |
+| `GET /api/my/claims`, `/api/my/claims/{n}` | claimant | status, amount and a plain message; no fraud scores |
+| `GET /api/review-queue` | staff | claims waiting for a person, earliest deadline first, with the reasons |
+| `GET /api/claims/{n}` | staff | everything: fields with boxes, findings, fraud factors, steps, reviews |
+| `POST /api/claims/{n}/review` | staff | accept, override (with reason and note) or request information |
+| `GET /api/claims/{n}/audit` | staff | the claim's audit events and whether the hash chain is intact |
+| `GET /api/ops/summary` | staff | volumes, straight-through rate, overrides, cost, SLA breaches |
+
 Reports go to `eval/reports/`. API keys belong only in
 your local `.env`, which git ignores; never in `.env.example`, an issue, or a commit.
 
@@ -131,7 +156,7 @@ your local `.env`, which git ignores; never in `.env.example`, an issue, or a co
 3. ✅ Policy RAG agent (clause-level chunking, hybrid pgvector + full-text retrieval, cited findings)
 4. ✅ Fraud model (XGBoost + SHAP, tracked in MLflow)
 5. ✅ LangGraph orchestration, decision agent, confidence router, budgets
-6. FastAPI (REST + SSE), generated TypeScript client
+6. ✅ FastAPI (REST + SSE), generated TypeScript client
 7. Frontend: claimant portal, reviewer workbench, ops dashboard, eval center, audit explorer
 8. Evaluation harness and CI eval gate
 9. AWS deployment and polish
@@ -146,6 +171,7 @@ Design decisions and their reasons are logged in [DECISIONS.md](DECISIONS.md).
   masking cannot be verified on them.
 - Fraud patterns are generated, so the fraud model's metrics are optimistic; early-policy
   claims between 60 and 75 days overlap with legitimate ones and are the weakest pattern.
-- The duplicate-bill history lives in memory, so it starts empty when the process restarts;
-  a database-backed history comes with the API.
+- Claims are processed by a thread pool inside the API process; a claim whose processing
+  fails is recorded in the audit log and needs an operator (a queue with retries comes with
+  the AWS deployment). Claimants are not yet linked to the policies they hold.
 - Single-page documents only; multi-page bills are a later extension.
