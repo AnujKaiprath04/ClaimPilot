@@ -242,8 +242,10 @@ class AgentStep(Base):
     input: Mapped[Json]
     output: Mapped[Json | None]
     error: Mapped[str | None] = mapped_column(Text)
-    model: Mapped[str | None] = mapped_column(String(100))
-    prompt_version: Mapped[str | None] = mapped_column(String(60))
+    model: Mapped[str | None] = mapped_column(String(300), comment="Comma-separated if several")
+    prompt_version: Mapped[str | None] = mapped_column(
+        String(300), comment="Comma-separated prompt ids used by the step"
+    )
     input_tokens: Mapped[int] = mapped_column(Integer, server_default="0")
     output_tokens: Mapped[int] = mapped_column(Integer, server_default="0")
     cost_inr: Mapped[Decimal] = mapped_column(Numeric(10, 4), server_default="0")

@@ -5,7 +5,7 @@ N ?= 300
 SEED ?= 42
 
 .PHONY: help setup up down db-up db-reset migrate migration db-check lint fmt typecheck \
-        test test-unit cov check generate generate-sample eval-extract eval-extract-offline ingest-policy eval-policy eval-policy-offline train-fraud eval-fraud mlflow-ui clean
+        test test-unit cov check generate generate-sample eval-extract eval-extract-offline ingest-policy eval-policy eval-policy-offline train-fraud eval-fraud mlflow-ui eval-pipeline eval-pipeline-offline clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -93,6 +93,12 @@ eval-fraud: ## Score data/synthetic with the saved fraud model (PR-AUC, precisio
 
 mlflow-ui: ## Browse fraud training runs at http://localhost:5000
 	uv run mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000
+
+eval-pipeline-offline: ## Whole claim graph, answer-key LLM, simulated reviewer. No keys: make eval-pipeline-offline EVAL_N=100
+	uv run python -m claimpilot.evaluation.pipeline --oracle --n $(or $(EVAL_N),100)
+
+eval-pipeline: ## Whole claim graph with live LLMs (needs keys in your local .env): make eval-pipeline EVAL_N=30
+	uv run python -m claimpilot.evaluation.pipeline --n $(or $(EVAL_N),30)
 
 clean: ## Remove caches and generated data
 	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov data/synthetic data/synthetic-sample

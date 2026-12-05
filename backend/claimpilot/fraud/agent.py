@@ -13,7 +13,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from claimpilot.domain import ClaimDocuments, FraudPattern, Policy
+from claimpilot.domain import ClaimDocuments, FraudPattern, HospitalBill, Policy
 from claimpilot.fraud import rules
 from claimpilot.fraud.features import FeatureRow, compute, explain
 from claimpilot.fraud.model import FraudModel
@@ -100,6 +100,11 @@ class FraudAgent:
         if remember:
             self.history.add(record)
         return assessment
+
+    def remember(self, claim_id: str, member_id: str, bill: HospitalBill) -> None:
+        """Keep a bill for duplicate search even when its claim could not be scored
+        (for example, the claim form was unreadable but the bill was fine)."""
+        self.history.add(BillRecord.of(claim_id, member_id, bill))
 
     def _build(
         self, claim_id: str, row: FeatureRow, score: float, similar: list[SimilarClaim]

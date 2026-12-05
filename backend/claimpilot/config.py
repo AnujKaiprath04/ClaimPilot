@@ -36,9 +36,21 @@ class Settings(BaseSettings):
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None
 
-    # Per-claim budgets (enforced from Phase 5)
+    # Per-claim budgets, shared by every agent working on the claim
     max_llm_calls_per_claim: int = Field(default=12, ge=1)
     max_tokens_per_claim: int = Field(default=60_000, ge=1000)
+    max_cost_inr_per_claim: Decimal = Field(default=Decimal("25"), gt=0)
+
+    # Confidence router (Phase 5)
+    auto_decision_min_confidence: float = Field(default=0.85, ge=0, le=1)
+    """Below this the claim goes to a human, whatever the decision."""
+    auto_approve_max_inr: Decimal = Field(default=Decimal("100000"), ge=0)
+    """Payouts above this always get a human sign-off."""
+    auto_reject_enabled: bool = False
+    """If false (default) a person signs every rejection; if true, rule-only
+    rejections (waiting periods, policy not in force) can be automatic."""
+    checkpoint_backend: Literal["memory", "postgres"] = "memory"
+    """Where paused claims (waiting for a reviewer) are saved."""
     usd_to_inr: Decimal = Decimal("88.0")
 
     # Storage

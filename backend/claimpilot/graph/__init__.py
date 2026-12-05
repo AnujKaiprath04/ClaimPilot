@@ -1,1 +1,1 @@
-"""graph package. Implemented in a later phase (see README roadmap)."""
+"""The claim graph: LangGraph orchestration of extraction, policy, fraud and decision."""

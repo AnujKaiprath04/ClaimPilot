@@ -29,6 +29,7 @@ class CallRecord:
 class ClaimBudget:
     max_calls: int
     max_tokens: int
+    max_cost_inr: Decimal | None = None
     calls: list[CallRecord] = field(default_factory=list)
 
     @property
@@ -48,6 +49,8 @@ class ClaimBudget:
             raise BudgetExceededError(f"LLM call cap reached ({self.max_calls} per claim)")
         if self.tokens_used >= self.max_tokens:
             raise BudgetExceededError(f"token cap reached ({self.max_tokens} per claim)")
+        if self.max_cost_inr is not None and self.cost_inr >= self.max_cost_inr:
+            raise BudgetExceededError(f"cost cap reached (Rs {self.max_cost_inr} per claim)")
 
     def record(self, purpose: str, response: LLMResponse, *, ok: bool, error: str = "") -> None:
         self.calls.append(

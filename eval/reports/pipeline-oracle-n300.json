@@ -1,0 +1,84 @@
+{
+  "mode": "oracle",
+  "claims": 300,
+  "routes": {
+    "auto_approve": 135,
+    "human_review": 165
+  },
+  "straight_through_rate": 0.45,
+  "auto_decision_accuracy": 1.0,
+  "auto_decisions": 135,
+  "recommendation_accuracy": 0.9739,
+  "no_recommendation": 32,
+  "fraud_claims": 45,
+  "fraud_sent_to_human": 1.0,
+  "fraud_paid_automatically": 0,
+  "legit_flagged_for_fraud": 0.0431,
+  "reviewed": 165,
+  "reviewer_override_rate": 0.2364,
+  "final_accuracy": 1.0,
+  "top_route_reasons": {
+    "Rejections": 73,
+    "Fraud risk": 41,
+    "Confidence": 37,
+    "Payout": 33,
+    "No recommendation": 32,
+    "Rule flag: early_policy_claim": 22,
+    "Rule flag: inflated_bill": 11,
+    "Rule flag: duplicate_bill": 10
+  },
+  "explanation_source": {
+    "llm": 300
+  },
+  "budget_breaches": 0,
+  "failed_steps": {},
+  "cost_inr_mean": "0.0470",
+  "cost_inr_max": "0.0500",
+  "llm_calls_mean": 4.7,
+  "llm_calls_max": 5,
+  "latency_ms_p50": 1733,
+  "latency_ms_p95": 4368,
+  "by_scenario": {
+    "cataract_sublimit": {
+      "human_review": 4,
+      "auto_approve": 8
+    },
+    "clean": {
+      "auto_approve": 81,
+      "human_review": 39
+    },
+    "fraud_duplicate_bill": {
+      "human_review": 11
+    },
+    "fraud_early_policy": {
+      "human_review": 12
+    },
+    "fraud_inflated_bill": {
+      "human_review": 12
+    },
+    "fraud_unusual_los": {
+      "human_review": 10
+    },
+    "icu_excess": {
+      "human_review": 9
+    },
+    "initial_waiting": {
+      "human_review": 12
+    },
+    "non_payables": {
+      "human_review": 22,
+      "auto_approve": 14
+    },
+    "ped_waiting": {
+      "human_review": 18
+    },
+    "room_rent_excess": {
+      "auto_approve": 32,
+      "human_review": 4
+    },
+    "specific_waiting": {
+      "human_review": 12
+    }
+  },
+  "auto_errors": []
+}

@@ -44,8 +44,10 @@ flowchart LR
 | `backend/claimpilot/rag` + `data/policy` | Policy wording split into 66 cited clauses; hybrid retrieval (pgvector + Postgres full-text, rank fusion) with offline embeddings. |
 | `backend/claimpilot/agents/policy` | Policy agent: retrieves the clauses a claim touches, asks the LLM the reading questions, applies limits, deductions and co-pay as rules, and cites a clause for every finding. |
 | `backend/claimpilot/fraud` + `models/fraud` | Fraud model: 15 investigator-style features, XGBoost with per-claim SHAP explanations, rule flags, duplicate-bill search over earlier claims. A high score routes to a human; it never rejects. |
-| `backend/prompts` | Versioned prompt files (`extract/*.v1.md`, `policy/judge.v1.md`). |
-| `backend/claimpilot/evaluation` | Extraction, policy and fraud evals (field accuracy, box IoU, decision and payable accuracy, citation checks, retrieval recall, PR-AUC, cost, latency), live or offline (`--oracle`). |
+| `backend/claimpilot/agents/decision` | Decision agent: combines policy and fraud results into one cited recommendation; an LLM writes the reviewer summary and claimant message, which are checked against the facts. |
+| `backend/claimpilot/graph` | LangGraph claim graph: extraction, then policy and fraud in parallel, decision, confidence router, pause for a human reviewer and resume (checkpointed in memory or Postgres), per-claim budgets, every step recorded. |
+| `backend/prompts` | Versioned prompt files (`extract/*.v1.md`, `policy/judge.v1.md`, `decision/explain.v1.md`). |
+| `backend/claimpilot/evaluation` | Extraction, policy, fraud and end-to-end pipeline evals (field accuracy, box IoU, decision and payable accuracy, citation checks, retrieval recall, PR-AUC, cost, latency), live or offline (`--oracle`). |
 | `data/claimgen` | Synthetic data generator: 300 claims across 12 scenarios (15% fraud), rendered as PDFs in three hospital layouts plus degraded "scans", with a bounding box for every printed field. |
 | `compose.yaml` | Postgres 17 + pgvector, and self-hosted Langfuse for LLM tracing. |
 
@@ -107,6 +109,18 @@ threshold with 0.8% false alarms, against 98% caught with 5.5% false alarms for 
 alone ([full report](eval/reports/fraud.md)). The fraud here is synthetic and cleaner than real
 fraud, so treat these numbers as a pipeline check, not a real-world estimate.
 
+### Whole claim pipeline
+
+```bash
+make eval-pipeline-offline EVAL_N=300   # no keys: every claim through the graph, ~10 min
+make eval-pipeline EVAL_N=30            # live LLMs: needs keys in your local .env
+```
+
+Each claim runs through the real graph; claims sent to a person are answered by a simulated
+reviewer who knows the answer key, so pause and resume are exercised too. The report leads with
+safety numbers: how accurate the automatic decisions are and whether any fraud was paid out
+automatically ([offline report](eval/reports/pipeline-oracle-n300.md)).
+
 Reports go to `eval/reports/`. API keys belong only in
 your local `.env`, which git ignores; never in `.env.example`, an issue, or a commit.
 
@@ -116,7 +130,7 @@ your local `.env`, which git ignores; never in `.env.example`, an issue, or a co
 2. ✅ Extraction agent (PDF/image parsing, PII masking, schema-validated LLM extraction, field boxes)
 3. ✅ Policy RAG agent (clause-level chunking, hybrid pgvector + full-text retrieval, cited findings)
 4. ✅ Fraud model (XGBoost + SHAP, tracked in MLflow)
-5. LangGraph orchestration, decision agent, confidence router, budgets
+5. ✅ LangGraph orchestration, decision agent, confidence router, budgets
 6. FastAPI (REST + SSE), generated TypeScript client
 7. Frontend: claimant portal, reviewer workbench, ops dashboard, eval center, audit explorer
 8. Evaluation harness and CI eval gate
@@ -132,4 +146,6 @@ Design decisions and their reasons are logged in [DECISIONS.md](DECISIONS.md).
   masking cannot be verified on them.
 - Fraud patterns are generated, so the fraud model's metrics are optimistic; early-policy
   claims between 60 and 75 days overlap with legitimate ones and are the weakest pattern.
+- The duplicate-bill history lives in memory, so it starts empty when the process restarts;
+  a database-backed history comes with the API.
 - Single-page documents only; multi-page bills are a later extension.

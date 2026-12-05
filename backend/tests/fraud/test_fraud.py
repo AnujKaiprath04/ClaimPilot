@@ -266,3 +266,15 @@ def test_eval_cli(trained: tuple[Path, dict], label_dataset: Path, tmp_path: Pat
     assert "PR-AUC" in (out / "fraud.md").read_text()
     assert json.loads((out / "fraud.json").read_text())["claims"] == 60
     assert main(["--data-dir", str(tmp_path / "missing")]) == 2
+
+
+def test_remembered_bill_is_found_as_duplicate(
+    model: FraudModel, claims: list[SyntheticClaim]
+) -> None:
+    dup = next(c for c in claims if c.label.duplicate_of)
+    original = next(c for c in claims if c.claim_id == dup.label.duplicate_of)
+    agent = FraudAgent(model)
+    agent.remember(original.claim_id, original.member_id, original.documents.hospital_bill)
+    a = agent.assess(dup.claim_id, dup.documents, dup.policy, dup.member_id)
+    assert a.similar_claims[0].claim_id == original.claim_id
+    assert any(f.pattern is FraudPattern.DUPLICATE_BILL for f in a.flags)
