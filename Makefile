@@ -1,0 +1,73 @@
+.DEFAULT_GOAL := help
+SHELL := /bin/bash
+
+N ?= 300
+SEED ?= 42
+
+.PHONY: help setup up down db-up db-reset migrate migration db-check lint fmt typecheck \
+        test test-unit cov check generate generate-sample clean
+
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
+
+# ---------------------------------------------------------------- setup
+setup: ## Install deps, git hooks and create .env from the example
+	uv sync
+	uv run pre-commit install
+	@test -f .env || (cp .env.example .env && echo "Created .env from .env.example")
+
+# ---------------------------------------------------------------- stack
+up: ## Start Postgres+pgvector and self-hosted Langfuse (http://localhost:3000)
+	docker compose up -d
+
+down: ## Stop all services (data volumes are kept)
+	docker compose down
+
+db-up: ## Start only Postgres (enough for tests)
+	docker compose up -d --wait postgres
+
+db-reset: ## Drop all volumes and start fresh (destroys local data!)
+	docker compose down -v
+	docker compose up -d --wait postgres
+
+migrate: ## Apply database migrations
+	uv run alembic upgrade head
+
+migration: ## Autogenerate a migration: make migration m="add foo"
+	uv run alembic revision --autogenerate -m "$(m)"
+
+db-check: ## Fail if the ORM models and migrations have drifted
+	uv run alembic check
+
+# ---------------------------------------------------------------- quality
+lint: ## Ruff lint + format check
+	uv run ruff check .
+	uv run ruff format --check .
+
+fmt: ## Auto-fix lint and format
+	uv run ruff check --fix .
+	uv run ruff format .
+
+typecheck: ## mypy --strict
+	uv run mypy
+
+test: ## All tests (DB tests need `make db-up`; they skip if Postgres is down)
+	uv run pytest
+
+test-unit: ## Tests that need no database
+	uv run pytest -m "not db"
+
+cov: ## Tests with coverage report
+	uv run pytest --cov --cov-report=term-missing
+
+check: lint typecheck test ## Everything CI runs
+
+# ---------------------------------------------------------------- data
+generate: ## Generate the synthetic dataset: make generate N=300 SEED=42
+	uv run claimgen generate --n $(N) --seed $(SEED) --out data/synthetic
+
+generate-sample: ## Quick 24-claim dataset for poking around
+	uv run claimgen generate --n 24 --seed $(SEED) --out data/synthetic-sample
+
+clean: ## Remove caches and generated data
+	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov data/synthetic data/synthetic-sample

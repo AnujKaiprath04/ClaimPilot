@@ -1,1 +1,90 @@
 # ClaimPilot
+
+**Agentic health insurance claims processing for India, with a human always in control.**
+
+> ⚠️ **All data in this project is synthetic.** Every claim, patient, policy, hospital and
+> insurer is generated. No real personal or medical data is used anywhere.
+
+Indian health insurers process millions of reimbursement claims a year. Each one means
+reading a claim form, a hospital bill and a discharge summary, checking them against
+dense policy wording (room-rent caps, co-pays, waiting periods, sub-limits), and watching
+for fraud such as inflated or duplicated bills. ClaimPilot automates the routine cases
+and hands the hard ones to a reviewer with the evidence laid out: every finding cites
+the exact policy clause and points at the exact spot on the document.
+
+**Status:** Phase 1 of 9 (foundations) is done. Metrics, a demo and the full architecture
+write-up arrive as the later phases land. See the [roadmap](#roadmap).
+
+## Planned architecture
+
+```mermaid
+flowchart LR
+    U[Claimant uploads documents] --> X[Extraction agent]
+    X --> P[Policy agent<br/>RAG over policy wording]
+    X --> F[Fraud agent<br/>rules + XGBoost]
+    P --> D[Decision agent]
+    F --> D
+    D --> R{Confidence router}
+    R -->|high confidence| A[Auto approve / reject<br/>with cited reasons]
+    R -->|otherwise| H[Reviewer workbench]
+    X & P & F & D & R & H -.-> L[(Immutable audit log)]
+```
+
+## What is in the repository today
+
+| Area | What it does |
+|---|---|
+| `backend/claimpilot/domain` | Typed Pydantic v2 schema for policies, claim forms, hospital bills, discharge summaries, decisions and ground-truth labels. Money is `Decimal`; bills must add up. |
+| `backend/claimpilot/db` + `backend/alembic` | Postgres + pgvector schema: users, policies, claims, documents, extracted fields, agent steps, review actions, policy clauses, audit log. |
+| `backend/claimpilot/audit` | Append-only, hash-chained audit log. Updates and deletes are blocked by triggers; tampering is detectable. |
+| `data/claimgen` | Synthetic data generator: 300 claims across 12 scenarios (15% fraud), rendered as PDFs in three hospital layouts plus degraded "scans", with a bounding box for every printed field. |
+| `compose.yaml` | Postgres 17 + pgvector, and self-hosted Langfuse for LLM tracing. |
+
+### The synthetic dataset
+
+`make generate` writes `data/synthetic/` (about a minute, deterministic for a given seed):
+
+| | |
+|---|---|
+| Claims | 300: 120 approve, 93 partial, 87 reject |
+| Fraud | 45 (15%): inflated bills, early-policy claims, duplicate bills, unusual length of stay |
+| Documents | 900 (claim form, hospital bill, discharge summary); 253 "scanned" JPEGs, 43 deliberately low quality |
+| Labelled fields | 27,479, each with its value and bounding box |
+
+Ground-truth decisions come from a rules engine that applies the Arogya Sanjeevani terms
+(room-rent and ICU caps with proportionate deduction, 5% co-pay, cataract sub-limit,
+non-payable items, 30-day / 24-month / 36-month waiting periods) and cites a clause for
+every deduction or rejection.
+
+## Run it
+
+Prerequisites: Docker, [uv](https://docs.astral.sh/uv/), make.
+
+```bash
+make setup        # install deps + git hooks, create .env
+make up           # Postgres + Langfuse (http://localhost:3000, login in .env)
+make migrate      # create tables
+make check        # lint + mypy --strict + tests
+make generate     # 300 synthetic claims into data/synthetic/
+```
+
+`make db-up` starts only Postgres if you don't need Langfuse. `make help` lists everything.
+
+## Roadmap
+
+1. ✅ Foundations: scaffold, tooling, compose, schema, synthetic data, DB + audit log
+2. Extraction agent (PDF/image parsing, schema-validated LLM extraction, field boxes)
+3. Policy RAG agent (clause-level chunking, pgvector retrieval, cited findings)
+4. Fraud model (XGBoost + SHAP, tracked in MLflow)
+5. LangGraph orchestration, decision agent, confidence router, budgets
+6. FastAPI (REST + SSE), generated TypeScript client
+7. Frontend: claimant portal, reviewer workbench, ops dashboard, eval center, audit explorer
+8. Evaluation harness and CI eval gate
+9. AWS deployment and polish
+
+Design decisions and their reasons are logged in [DECISIONS.md](DECISIONS.md).
+
+## Limitations (so far)
+
+- Synthetic data only, one policy product (Arogya Sanjeevani), English documents.
+- Generator prices are plausible, not actuarial.

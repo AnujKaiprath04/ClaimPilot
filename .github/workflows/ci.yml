@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint and type-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+
+  test:
+    name: Tests (Postgres + pgvector)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: claimpilot
+          POSTGRES_PASSWORD: claimpilot
+          POSTGRES_DB: claimpilot_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U claimpilot"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      APP_ENV: ci
+      DATABASE_URL: postgresql+psycopg://claimpilot:claimpilot@localhost:5432/claimpilot_test
+      TEST_DATABASE_URL: postgresql+psycopg://claimpilot:claimpilot@localhost:5432/claimpilot_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Migrations match models
+        run: uv run alembic upgrade head && uv run alembic check
+      - name: Tests
+        run: uv run pytest --cov --cov-report=term-missing --cov-report=xml
+      - name: Generator smoke test (300 claims, no rendering)
+        run: uv run claimgen generate --n 300 --no-render --out /tmp/claims
