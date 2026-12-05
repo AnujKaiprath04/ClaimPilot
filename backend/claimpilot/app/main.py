@@ -102,20 +102,31 @@ def stop_workers(workers: list[Worker], threads: list[threading.Thread], timeout
         t.join(timeout)
 
 
-def create_app(settings: Settings | None = None, *, context: AppContext | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    *,
+    context: AppContext | None = None,
+    workers: int | None = None,
+) -> FastAPI:
+    """`workers`: claim worker threads to run inside this process. By default that is
+    `WORKER_THREADS` in embedded mode, and none when a context is injected (tests drive
+    the queue themselves)."""
     settings = settings or (context.settings if context else get_settings())
+    if workers is None:
+        embedded = context is None and settings.worker_mode == "embedded"
+        workers = settings.worker_threads if embedded else 0
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if context is None:
             configure_tracing(settings)
         ctx = app.state.ctx = context or build_context(settings)
-        workers: list[Worker] = []
+        running: list[Worker] = []
         threads: list[threading.Thread] = []
-        if context is None and settings.worker_mode == "embedded":
-            workers, threads = start_workers(ctx, settings.worker_threads)
+        if workers:
+            running, threads = start_workers(ctx, workers)
         yield
-        stop_workers(workers, threads, timeout=5)
+        stop_workers(running, threads, timeout=5)
         get_tracer().flush()
         if ctx.executor is not None:
             ctx.executor.shutdown(wait=False, cancel_futures=True)

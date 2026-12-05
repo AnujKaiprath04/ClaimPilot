@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
+import time
 import uuid
 from collections.abc import Callable, Iterator
 from concurrent.futures import Executor, Future
@@ -470,3 +472,17 @@ def test_preview_and_evals(env: Any, tokens: dict[str, Any], digital_dataset: Pa
     gates = client.get("/api/evals/gates", headers=tokens["admin"]).json()
     assert [g["profile"] for g in gates] == ["offline"] and gates[0]["passed"] is True
     assert client.get("/api/evals/gates", headers=tokens["claimant"]).status_code == 403
+
+
+def test_in_process_workers_pick_up_claims_without_a_kick(
+    env: Any, tokens: dict[str, Any], digital_dataset: Path, migrated_engine: Engine
+) -> None:
+    """`make demo` injects its own context and asks for in-process workers. With no
+    executor to drain the queue on upload, only those workers can process the claim."""
+    ctx = dataclasses.replace(env[0].app.state.ctx, executor=None)
+    with TestClient(create_app(context=ctx, workers=1)) as client:
+        number = _submit((client, env[1], env[2]), tokens, "clean", digital_dataset)
+        deadline = time.monotonic() + 60
+        while _job(migrated_engine, number).status != JobStatus.DONE:
+            assert time.monotonic() < deadline, "no worker took the queued claim"
+            time.sleep(0.2)
