@@ -950,6 +950,54 @@
         "title": "ErrorOut",
         "type": "object"
       },
+      "EvalReport": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "pipeline",
+              "policy",
+              "extraction",
+              "fraud",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "markdown": {
+            "title": "Markdown",
+            "type": "string"
+          },
+          "metrics": {
+            "additionalProperties": true,
+            "title": "Metrics",
+            "type": "object"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "mode",
+          "updated_at",
+          "metrics",
+          "markdown"
+        ],
+        "title": "EvalReport",
+        "type": "object"
+      },
       "Explanation": {
         "additionalProperties": false,
         "properties": {
@@ -2557,6 +2605,83 @@
         ]
       }
     },
+    "/api/claims/{claim_number}/documents/{document_id}/preview": {
+      "get": {
+        "description": "One page of the document as a PNG. Field boxes are normalised to [0, 1], so the\nviewer can draw them over this image at any size.",
+        "operationId": "get_document_preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_number",
+            "required": true,
+            "schema": {
+              "title": "Claim Number",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Zero-based page index",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index",
+              "minimum": 0,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {}
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Document Preview",
+        "tags": [
+          "claims"
+        ]
+      }
+    },
     "/api/claims/{claim_number}/events": {
       "get": {
         "description": "Live progress as server-sent events: one `step` event per finished graph step,\nthen a final `status` event when the claim is decided or waits for a reviewer.\nEarlier steps are replayed first, so connecting late loses nothing.",
@@ -2712,6 +2837,37 @@
         "summary": "Review Claim",
         "tags": [
           "review"
+        ]
+      }
+    },
+    "/api/evals": {
+      "get": {
+        "description": "The latest evaluation reports (eval/reports), newest first.",
+        "operationId": "eval_reports",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EvalReport"
+                  },
+                  "title": "Response Eval Reports",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Eval Reports",
+        "tags": [
+          "ops"
         ]
       }
     },

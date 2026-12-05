@@ -359,3 +359,20 @@ def test_processing_failure_ends_the_stream(
     audit = client.get(f"/api/claims/{number}/audit", headers=tokens["admin"]).json()
     assert audit["entries"][-1]["event_type"] == "claim.processing_failed"
     assert "disk full" in audit["entries"][-1]["payload"]["error"]
+
+
+def test_preview_and_evals(env: Any, tokens: dict[str, Any], digital_dataset: Path) -> None:
+    client = env[0]
+    number = _submit(env, tokens, "clean", digital_dataset)
+    d = client.get(f"/api/claims/{number}", headers=tokens["reviewer"]).json()
+    doc = d["documents"][0]["id"]
+    r = client.get(f"/api/claims/{number}/documents/{doc}/preview", headers=tokens["reviewer"])
+    assert r.status_code == 200 and r.content[:8] == b"\x89PNG\r\n\x1a\n"
+    pages = d["documents"][0]["page_count"]
+    url = f"/api/claims/{number}/documents/{doc}/preview?page={pages}"
+    assert client.get(url, headers=tokens["reviewer"]).status_code == 404
+    reports = client.get("/api/evals", headers=tokens["admin"]).json()
+    kinds = {rep["kind"] for rep in reports}
+    assert {"pipeline", "fraud"} <= kinds
+    assert all(rep["markdown"] for rep in reports if rep["kind"] == "pipeline")
+    assert client.get("/api/evals", headers=tokens["claimant"]).status_code == 403

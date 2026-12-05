@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import func, select
 
 from claimpilot.app import service
-from claimpilot.app.context import DbSession, Staff
-from claimpilot.app.schemas import AuditEntry, AuditTrail, ErrorOut, OpsSummary
+from claimpilot.app.context import Ctx, DbSession, Staff
+from claimpilot.app.schemas import AuditEntry, AuditTrail, ErrorOut, EvalReport, OpsSummary
 from claimpilot.audit import timeline, verify_chain
 from claimpilot.db.models import AgentStep, Claim, ReviewAction
 from claimpilot.domain import ClaimStatus, Route
@@ -73,3 +75,39 @@ def claim_audit(claim_number: str, session: DbSession, _: Staff) -> AuditTrail:
         entries=[AuditEntry.model_validate(e) for e in timeline(session, claim.id)],
         chain_intact=verify_chain(session).ok,
     )
+
+
+def _kind(stem: str) -> str:
+    head = stem.split("-", 1)[0]
+    return head if head in ("pipeline", "policy", "extraction", "fraud") else "other"
+
+
+def _mode(stem: str) -> str:
+    if "oracle" in stem:
+        return "oracle"
+    # The fraud model is scored on a held-out split; no LLM is involved.
+    return "test-set" if _kind(stem) == "fraud" else "live"
+
+
+@router.get("/evals")
+def eval_reports(ctx: Ctx, _: Staff) -> list[EvalReport]:
+    """The latest evaluation reports (eval/reports), newest first."""
+    root = Path(ctx.settings.eval_reports_dir)
+    out = []
+    for path in sorted(root.glob("*.json")):
+        try:
+            metrics = json.loads(path.read_text())
+        except (OSError, json.JSONDecodeError):
+            continue
+        md = path.with_suffix(".md")
+        out.append(
+            EvalReport(
+                name=path.stem,
+                kind=_kind(path.stem),  # type: ignore[arg-type]
+                mode=str(metrics.get("mode", _mode(path.stem))),
+                updated_at=datetime.fromtimestamp(path.stat().st_mtime, UTC),
+                metrics=metrics,
+                markdown=md.read_text() if md.is_file() else "",
+            )
+        )
+    return sorted(out, key=lambda r: r.updated_at, reverse=True)

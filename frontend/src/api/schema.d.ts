@@ -111,6 +111,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/claims/{claim_number}/documents/{document_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Document Preview
+         * @description One page of the document as a PNG. Field boxes are normalised to [0, 1], so the
+         *     viewer can draw them over this image at any size.
+         */
+        get: operations["get_document_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/claims/{claim_number}/events": {
         parameters: {
             query?: never;
@@ -148,6 +169,26 @@ export interface paths {
          *     note), or ask the claimant for more information. The claim's graph resumes.
          */
         post: operations["review_claim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/evals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Eval Reports
+         * @description The latest evaluation reports (eval/reports), newest first.
+         */
+        get: operations["eval_reports"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -567,6 +608,29 @@ export interface components {
         ErrorOut: {
             /** Detail */
             detail: string;
+        };
+        /** EvalReport */
+        EvalReport: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pipeline" | "policy" | "extraction" | "fraud" | "other";
+            /** Markdown */
+            markdown: string;
+            /** Metrics */
+            metrics: {
+                [key: string]: unknown;
+            };
+            /** Mode */
+            mode: string;
+            /** Name */
+            name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** Explanation */
         Explanation: {
@@ -1255,6 +1319,50 @@ export interface operations {
             };
         };
     };
+    get_document_preview: {
+        parameters: {
+            query?: {
+                /** @description Zero-based page index */
+                page?: number;
+            };
+            header?: never;
+            path: {
+                claim_number: string;
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     claim_events: {
         parameters: {
             query?: never;
@@ -1344,6 +1452,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    eval_reports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalReport"][];
                 };
             };
         };

@@ -63,3 +63,22 @@ class DocumentStore:
     @staticmethod
     def sha256(data: bytes) -> str:
         return hashlib.sha256(data).hexdigest()
+
+
+def preview_png(path: str, mime: str, page: int = 0, zoom: float = 2.0) -> bytes:
+    """One page as PNG, for the reviewer's document viewer (images pass through).
+
+    Raises IndexError for a page the document does not have."""
+    import pymupdf  # noqa: PLC0415
+
+    if mime == "application/pdf":
+        with pymupdf.open(path) as doc:  # type: ignore[no-untyped-call]
+            if not 0 <= page < doc.page_count:
+                raise IndexError(page)
+            pix = doc[page].get_pixmap(matrix=pymupdf.Matrix(zoom, zoom))  # type: ignore[no-untyped-call]
+            return bytes(pix.tobytes("png"))
+    if page != 0:
+        raise IndexError(page)
+    with pymupdf.open(path) as doc:  # type: ignore[no-untyped-call]
+        pix = doc[0].get_pixmap()
+        return bytes(pix.tobytes("png"))

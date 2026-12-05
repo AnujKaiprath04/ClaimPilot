@@ -5,7 +5,7 @@ N ?= 300
 SEED ?= 42
 
 .PHONY: help setup up down db-up db-reset migrate migration db-check lint fmt typecheck \
-        test test-unit cov check generate generate-sample eval-extract eval-extract-offline ingest-policy eval-policy eval-policy-offline train-fraud eval-fraud mlflow-ui eval-pipeline eval-pipeline-offline api seed client clean
+        test test-unit cov check generate generate-sample eval-extract eval-extract-offline ingest-policy eval-policy eval-policy-offline train-fraud eval-fraud mlflow-ui eval-pipeline eval-pipeline-offline api demo seed client web web-install web-test web-build clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -60,7 +60,7 @@ test-unit: ## Tests that need no database
 cov: ## Tests with coverage report
 	uv run pytest --cov --cov-report=term-missing
 
-check: lint typecheck test ## Everything CI runs
+check: lint typecheck test web-test ## Everything CI runs
 
 # ---------------------------------------------------------------- data
 generate: ## Generate the synthetic dataset: make generate N=300 SEED=42
@@ -103,12 +103,28 @@ eval-pipeline: ## Whole claim graph with live LLMs (needs keys in your local .en
 api: ## Run the API with auto-reload at http://localhost:8000 (docs at /docs)
 	uv run uvicorn claimpilot.app.main:app --reload --port 8000
 
+demo: ## Run the API with a scripted LLM (no API keys needed; synthetic claims only, local only)
+	uv run python -m claimpilot.app.demo
+
 seed: ## Create demo users and load the synthetic policies (after make migrate and make generate)
 	uv run python -m claimpilot.app.seed
 
 client: ## Regenerate frontend/openapi.json and the TypeScript API types from the backend
 	uv run python -m claimpilot.app.openapi
 	cd frontend && npm install --no-audit --no-fund && npm run generate:api && npm run typecheck
+
+# ---------------------------------------------------------------- web app (Phase 7)
+web-install: ## Install the web app's npm packages
+	cd frontend && npm install --no-audit --no-fund
+
+web: ## Run the web app at http://localhost:5173 (proxies /api to make api or make demo on :8000)
+	cd frontend && npm run dev
+
+web-test: ## Web app: type-check and component tests
+	cd frontend && npm run typecheck && npm test
+
+web-build: ## Production build of the web app into frontend/dist
+	cd frontend && npm run build
 
 clean: ## Remove caches and generated data
 	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov data/synthetic data/synthetic-sample

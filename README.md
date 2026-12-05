@@ -12,8 +12,10 @@ for fraud such as inflated or duplicated bills. ClaimPilot automates the routine
 and hands the hard ones to a reviewer with the evidence laid out: every finding cites
 the exact policy clause and points at the exact spot on the document.
 
-**Status:** Phase 1 of 9 (foundations) is done. Metrics, a demo and the full architecture
-write-up arrive as the later phases land. See the [roadmap](#roadmap).
+**Status:** Phases 1 to 7 of 9 are done: the agents, the claim graph, the API and the web app.
+The eval CI gate and the AWS deployment come next. See the [roadmap](#roadmap).
+
+![Reviewer workbench: the hospital bill with every extracted field boxed, the AI recommendation with cited clauses, and the fraud screen](docs/screenshots/workbench.png)
 
 ## Planned architecture
 
@@ -48,6 +50,7 @@ flowchart LR
 | `backend/claimpilot/graph` | LangGraph claim graph: extraction, then policy and fraud in parallel, decision, confidence router, pause for a human reviewer and resume (checkpointed in memory or Postgres), per-claim budgets, every step recorded. |
 | `backend/claimpilot/app` | FastAPI: JWT login with claimant / reviewer / admin roles, claim upload, live progress over server-sent events, review queue and review answers, claim detail, audit trail, ops summary. |
 | `frontend/src/api` | TypeScript client generated from the API's OpenAPI document (`make client`). |
+| `frontend/src` | React 19 web app: claimant portal (upload, live progress, my claims), reviewer workbench (document viewer with field boxes, cited reasons, fraud factors, review form), ops dashboard, eval center, audit explorer. |
 | `backend/prompts` | Versioned prompt files (`extract/*.v1.md`, `policy/judge.v1.md`, `decision/explain.v1.md`). |
 | `backend/claimpilot/evaluation` | Extraction, policy, fraud and end-to-end pipeline evals (field accuracy, box IoU, decision and payable accuracy, citation checks, retrieval recall, PR-AUC, cost, latency), live or offline (`--oracle`). |
 | `data/claimgen` | Synthetic data generator: 300 claims across 12 scenarios (15% fraud), rendered as PDFs in three hospital layouts plus degraded "scans", with a bounding box for every printed field. |
@@ -146,6 +149,27 @@ Demo users (local only, password `claimpilot-dev` from `SEED_PASSWORD`):
 | `GET /api/claims/{n}/audit` | staff | the claim's audit events and whether the hash chain is intact |
 | `GET /api/ops/summary` | staff | volumes, straight-through rate, overrides, cost, SLA breaches |
 
+### Web app
+
+```bash
+make web-install            # once: npm packages
+make demo                   # API with a scripted LLM: no API keys needed (or `make api` with keys)
+make web                    # http://localhost:5173, signs in with the demo users above
+make web-test               # type-check and component tests
+```
+
+`make demo` lets you try everything without keys: upload the three files of any claim in
+`data/synthetic/documents/<claim id>/` with that claim's policy number and member id (from
+`data/synthetic/claims.jsonl`). The documents are matched to the synthetic claim and the "LLM"
+answers from its answer key; the rest is the real pipeline. It refuses to run unless
+`APP_ENV=local`.
+
+| Claimant: live progress | Review queue |
+|---|---|
+| ![](docs/screenshots/claim-progress.png) | ![](docs/screenshots/review-queue.png) |
+| **Ops dashboard** | **Eval center** |
+| ![](docs/screenshots/ops-dashboard.png) | ![](docs/screenshots/eval-center.png) |
+
 Reports go to `eval/reports/`. API keys belong only in
 your local `.env`, which git ignores; never in `.env.example`, an issue, or a commit.
 
@@ -157,7 +181,7 @@ your local `.env`, which git ignores; never in `.env.example`, an issue, or a co
 4. ✅ Fraud model (XGBoost + SHAP, tracked in MLflow)
 5. ✅ LangGraph orchestration, decision agent, confidence router, budgets
 6. ✅ FastAPI (REST + SSE), generated TypeScript client
-7. Frontend: claimant portal, reviewer workbench, ops dashboard, eval center, audit explorer
+7. ✅ Frontend: claimant portal, reviewer workbench, ops dashboard, eval center, audit explorer
 8. Evaluation harness and CI eval gate
 9. AWS deployment and polish
 

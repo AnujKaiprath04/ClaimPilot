@@ -11,7 +11,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.sse import EventSourceResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -26,7 +26,7 @@ from claimpilot.app.schemas import (
     ClaimSummary,
     ErrorOut,
 )
-from claimpilot.app.storage import UploadRejectedError, check_upload, page_count
+from claimpilot.app.storage import UploadRejectedError, check_upload, page_count, preview_png
 from claimpilot.audit import AuditEvent, record
 from claimpilot.db.models import (
     ActorType,
@@ -185,6 +185,31 @@ def get_document(
     if doc is None or doc.claim_id != claim.id:
         raise HTTPException(404, "document not found")
     return FileResponse(doc.storage_uri, media_type=doc.mime_type, filename=doc.original_filename)
+
+
+@router.get(
+    "/claims/{claim_number}/documents/{document_id}/preview",
+    response_class=Response,
+    responses={**NOT_FOUND, 200: {"content": {"image/png": {}}}},
+)
+def get_document_preview(
+    claim_number: str,
+    document_id: uuid.UUID,
+    session: DbSession,
+    user: CurrentUser,
+    page: Annotated[int, Query(ge=0, description="Zero-based page index")] = 0,
+) -> Response:
+    """One page of the document as a PNG. Field boxes are normalised to [0, 1], so the
+    viewer can draw them over this image at any size."""
+    claim = _visible(session, user, claim_number)
+    doc = session.get(Document, document_id)
+    if doc is None or doc.claim_id != claim.id:
+        raise HTTPException(404, "document not found")
+    try:
+        png = preview_png(doc.storage_uri, doc.mime_type, page)
+    except IndexError:
+        raise HTTPException(404, "page not found") from None
+    return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
 
 
 def _poll(

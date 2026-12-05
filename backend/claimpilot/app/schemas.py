@@ -203,3 +203,13 @@ class OpsSummary(ApiModel):
 
 class ErrorOut(ApiModel):
     detail: str
+
+
+class EvalReport(ApiModel):
+    name: str
+    """File stem, e.g. "pipeline-oracle-n300"."""
+    kind: Literal["pipeline", "policy", "extraction", "fraud", "other"]
+    mode: str
+    updated_at: datetime
+    metrics: dict[str, Any]
+    markdown: str

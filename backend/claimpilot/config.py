@@ -58,6 +58,7 @@ class Settings(BaseSettings):
 
     # Storage
     document_store_dir: str = "data/uploads"
+    eval_reports_dir: str = "eval/reports"
 
     # API (Phase 6)
     jwt_secret: SecretStr = SecretStr(DEV_JWT_SECRET)
