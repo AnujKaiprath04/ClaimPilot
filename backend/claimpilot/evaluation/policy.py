@@ -44,6 +44,7 @@ from claimpilot.evaluation.policy_queries import QUERIES
 from claimpilot.guardrails.budget import ClaimBudget
 from claimpilot.llm import FakeProvider, LLMClient, LLMRequest
 from claimpilot.llm.factory import build_client
+from claimpilot.observability import configure_tracing
 from claimpilot.rag.embed import default_embedder
 from claimpilot.rag.retriever import Retriever, SearchMode
 from claimpilot.rag.wording import cites, load_wording
@@ -292,6 +293,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     settings = Settings()
+    configure_tracing(settings)
     retriever = Retriever.in_memory(load_wording(), default_embedder())
     oracle: Oracle | None = None
     if args.oracle:

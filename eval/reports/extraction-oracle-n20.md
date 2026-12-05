@@ -11,7 +11,7 @@
 | Claims escalated | 3/20 |
 | Cost per claim (Rs, mean) | 0.0285 |
 | LLM calls per claim (mean) | 2.85 |
-| Latency p50 / p95 (ms, incl. OCR) | 5416 / 12041 |
+| Latency p50 / p95 (ms, incl. OCR) | 2342 / 11932 |
 
 ## By document
 

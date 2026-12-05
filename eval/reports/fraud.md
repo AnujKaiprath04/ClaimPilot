@@ -1,4 +1,4 @@
-# Fraud model fraud-xgb-v1: test set data/synthetic
+# Fraud model fraud-xgb-v1 on data/synthetic
 
 300 claims, 45 fraud.
 

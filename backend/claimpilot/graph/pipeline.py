@@ -57,6 +57,7 @@ from claimpilot.graph.serde import serializer
 from claimpilot.graph.state import ClaimInput, ClaimState, StepLog, Usage
 from claimpilot.guardrails.budget import ClaimBudget
 from claimpilot.guardrails.pii import PIIKind
+from claimpilot.observability.tracing import get_tracer
 
 STATUS: dict[Decision, FinalStatus] = {
     Decision.APPROVE: "approved",
@@ -188,7 +189,8 @@ class ClaimGraph:
             budget = self.services.limits.remaining(used)
             started, t0 = _now(), time.perf_counter()
             try:
-                update, status, summary = fn(state, budget)
+                with get_tracer().node(name):
+                    update, status, summary = fn(state, budget)
                 error = None
             except GraphInterrupt:
                 raise
@@ -426,19 +428,24 @@ class ClaimGraph:
     def start(self, claim: ClaimInput) -> ClaimState:
         """Run a claim until it is finished or paused for a reviewer."""
         state: ClaimState = {"claim": claim, "run_id": str(uuid.uuid4())}
-        return cast(ClaimState, self.graph.invoke(state, self.config(claim.claim_id)))
+        with get_tracer().claim_run(claim.claim_id, state["run_id"], action="start"):
+            return cast(ClaimState, self.graph.invoke(state, self.config(claim.claim_id)))
 
     def resume(self, claim_id: str, review: ReviewInput) -> ClaimState:
         """Give a paused claim the reviewer's answer and run it to the end."""
         if not self.awaiting_review(claim_id):
             raise ValueError(f"claim {claim_id} is not waiting for a review")
-        check_review(self.state(claim_id)["decision"], review)
-        return cast(
-            ClaimState,
-            self.graph.invoke(
-                Command(resume=review.model_dump(mode="json")), self.config(claim_id)
-            ),
-        )
+        paused = self.state(claim_id)
+        check_review(paused["decision"], review)
+        with get_tracer().claim_run(
+            claim_id, paused["run_id"], action="resume", tags=[review.action.value]
+        ):
+            return cast(
+                ClaimState,
+                self.graph.invoke(
+                    Command(resume=review.model_dump(mode="json")), self.config(claim_id)
+                ),
+            )
 
     def state(self, claim_id: str) -> ClaimState:
         return cast(ClaimState, self.graph.get_state(self.config(claim_id)).values)

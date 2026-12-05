@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     langfuse_host: str = "http://localhost:3000"
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None
+    tracing_enabled: bool = False
+    """Send traces of claim runs and LLM calls to Langfuse (Phase 8)."""
+    tracing_capture_content: bool = False
+    """Also send the (PII-masked) prompts and outputs, not just metadata."""
 
     # Per-claim budgets, shared by every agent working on the claim
     max_llm_calls_per_claim: int = Field(default=12, ge=1)

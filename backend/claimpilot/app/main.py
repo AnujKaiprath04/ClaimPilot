@@ -27,6 +27,7 @@ from claimpilot.fraud.history_db import DbClaimHistory
 from claimpilot.graph.factory import build_graph
 from claimpilot.graph.pipeline import ClaimGraph
 from claimpilot.graph.recorder import DbRecorder
+from claimpilot.observability import configure_tracing, get_tracer
 
 API_PREFIX = "/api"
 
@@ -69,8 +70,11 @@ def create_app(settings: Settings | None = None, *, context: AppContext | None =
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        if context is None:
+            configure_tracing(settings)
         app.state.ctx = context or build_context(settings)
         yield
+        get_tracer().flush()
         app.state.ctx.executor.shutdown(wait=False, cancel_futures=True)
 
     app = FastAPI(

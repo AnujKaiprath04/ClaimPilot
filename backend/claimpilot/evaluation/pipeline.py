@@ -41,6 +41,7 @@ from claimpilot.graph.factory import build_services
 from claimpilot.graph.pipeline import ClaimGraph
 from claimpilot.graph.state import ClaimInput, ClaimState, DocumentRef
 from claimpilot.llm import FakeProvider, LLMClient, LLMRequest, build_client
+from claimpilot.observability import configure_tracing
 
 SIM_REVIEWER = "00000000-0000-4000-8000-00000000beef"
 
@@ -339,6 +340,7 @@ def main(argv: list[str] | None = None) -> int:
         _err(f"No dataset at {args.data_dir}. Run `make generate` first.")
         return 2
     settings = Settings()
+    configure_tracing(settings)
     oracle: Oracle | None = None
     if args.oracle:
         oracle = Oracle()

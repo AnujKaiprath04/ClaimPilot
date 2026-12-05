@@ -86,8 +86,8 @@
   "consistency_issues": {},
   "cost_inr_per_claim_mean": "0.0285",
   "llm_calls_per_claim_mean": 2.85,
-  "latency_ms_p50": 5416,
-  "latency_ms_p95": 12041,
+  "latency_ms_p50": 2342,
+  "latency_ms_p95": 11932,
   "sample_failures": [
     {
       "claim": "CLM-2026-00038",

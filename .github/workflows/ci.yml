@@ -44,6 +44,34 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  eval-gate:
+    name: Eval gate (offline, no API keys)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APP_ENV: ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      # The dataset is deterministic for a seed, so it is cached on the generator's source.
+      - uses: actions/cache@v4
+        id: dataset
+        with:
+          path: data/synthetic
+          key: synthetic-300-42-${{ hashFiles('data/claimgen/**', 'backend/claimpilot/domain/**', 'data/policy/**') }}
+      - if: steps.dataset.outputs.cache-hit != 'true'
+        run: uv run claimgen generate --n 300 --seed 42 --out data/synthetic
+      - name: Run the evals and check the gate
+        run: uv run python -m claimpilot.evaluation.gate run --profile offline
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-reports
+          path: eval/reports/
+
   test:
     name: Tests (Postgres + pgvector)
     runs-on: ubuntu-latest

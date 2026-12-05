@@ -5,7 +5,7 @@ N ?= 300
 SEED ?= 42
 
 .PHONY: help setup up down db-up db-reset migrate migration db-check lint fmt typecheck \
-        test test-unit cov check generate generate-sample eval-extract eval-extract-offline ingest-policy eval-policy eval-policy-offline train-fraud eval-fraud mlflow-ui eval-pipeline eval-pipeline-offline api demo seed client web web-install web-test web-build clean
+        test test-unit cov check generate generate-sample eval-extract eval-extract-offline ingest-policy eval-policy eval-policy-offline train-fraud eval-fraud mlflow-ui eval-pipeline eval-pipeline-offline eval-gate eval-gate-live eval-gate-check eval-baseline api demo seed client web web-install web-test web-build clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -99,6 +99,18 @@ eval-pipeline-offline: ## Whole claim graph, answer-key LLM, simulated reviewer.
 
 eval-pipeline: ## Whole claim graph with live LLMs (needs keys in your local .env): make eval-pipeline EVAL_N=30
 	uv run python -m claimpilot.evaluation.pipeline --n $(or $(EVAL_N),30)
+
+eval-gate: ## The CI eval gate: every offline eval, checked against eval/gate.toml and the baseline (~8 min, no keys)
+	uv run python -m claimpilot.evaluation.gate run --profile offline
+
+eval-gate-check: ## Re-check the existing reports against the gate without re-running the evals
+	uv run python -m claimpilot.evaluation.gate check --profile offline
+
+eval-gate-live: ## Live-model gate on a small sample (costs a few rupees; needs keys in your local .env)
+	uv run python -m claimpilot.evaluation.gate run --profile live
+
+eval-baseline: ## Accept the current offline reports as the new baseline (commit it in its own PR)
+	uv run python -m claimpilot.evaluation.gate baseline --profile offline
 
 api: ## Run the API with auto-reload at http://localhost:8000 (docs at /docs)
 	uv run uvicorn claimpilot.app.main:app --reload --port 8000

@@ -1,0 +1,47 @@
+name: Live eval
+
+# Real models on a small sample. Run it by hand from the Actions tab
+# (it costs a few rupees). Keys come from the repository's Actions secrets
+# ANTHROPIC_API_KEY and GROQ_API_KEY, never from a file in the repository.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-gate:
+    name: Live eval gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      APP_ENV: ci
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+    steps:
+      - name: Keys present
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ] || [ -z "$GROQ_API_KEY" ]; then
+            echo "Add ANTHROPIC_API_KEY and GROQ_API_KEY under Settings > Secrets and variables > Actions." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - uses: actions/cache@v4
+        id: dataset
+        with:
+          path: data/synthetic
+          key: synthetic-300-42-${{ hashFiles('data/claimgen/**', 'backend/claimpilot/domain/**', 'data/policy/**') }}
+      - if: steps.dataset.outputs.cache-hit != 'true'
+        run: uv run claimgen generate --n 300 --seed 42 --out data/synthetic
+      - name: Run the live evals and check the gate
+        run: uv run python -m claimpilot.evaluation.gate run --profile live
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-eval-reports
+          path: eval/reports/

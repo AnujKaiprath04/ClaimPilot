@@ -1231,6 +1231,186 @@
         "title": "FraudPattern",
         "type": "string"
       },
+      "GateCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline"
+          },
+          "direction": {
+            "enum": [
+              "min",
+              "max"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "regressed",
+              "missing"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "threshold": {
+            "title": "Threshold",
+            "type": "number"
+          },
+          "tolerance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tolerance"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "label",
+          "metric",
+          "value",
+          "threshold",
+          "direction",
+          "baseline",
+          "tolerance",
+          "status",
+          "note"
+        ],
+        "title": "GateCheck",
+        "type": "object"
+      },
+      "GateReport": {
+        "additionalProperties": false,
+        "description": "The last eval gate run for one profile (offline in CI, or live).",
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "profile": {
+            "title": "Profile",
+            "type": "string"
+          },
+          "suites": {
+            "items": {
+              "$ref": "#/components/schemas/GateSuite"
+            },
+            "title": "Suites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "profile",
+          "description",
+          "passed",
+          "finished_at",
+          "suites"
+        ],
+        "title": "GateReport",
+        "type": "object"
+      },
+      "GateSuite": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/GateCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "exit_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Code"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "report": {
+            "title": "Report",
+            "type": "string"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          }
+        },
+        "required": [
+          "name",
+          "report",
+          "passed",
+          "seconds",
+          "exit_code",
+          "checks"
+        ],
+        "title": "GateSuite",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2866,6 +3046,37 @@
           }
         ],
         "summary": "Eval Reports",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/evals/gates": {
+      "get": {
+        "description": "The latest eval gate result per profile (eval/reports/gate-*.json).",
+        "operationId": "eval_gates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GateReport"
+                  },
+                  "title": "Response Eval Gates",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Eval Gates",
         "tags": [
           "ops"
         ]

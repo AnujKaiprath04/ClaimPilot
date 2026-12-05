@@ -32,6 +32,7 @@ from claimpilot.domain import DocumentType, SyntheticClaim
 from claimpilot.guardrails.pii import PIIKind
 from claimpilot.llm import FakeProvider, LLMClient, LLMRequest
 from claimpilot.llm.factory import build_client
+from claimpilot.observability import configure_tracing
 
 IOU_HIT = 0.5
 
@@ -305,6 +306,7 @@ def main(argv: list[str] | None = None) -> int:
         _err(f"No dataset at {args.data_dir}. Run `make generate` first.")
         return 2
     settings = Settings()
+    configure_tracing(settings)
     claims = sample(load_claims(args.data_dir), args.n, args.seed)
     oracle: Oracle | None = None
     if args.oracle:

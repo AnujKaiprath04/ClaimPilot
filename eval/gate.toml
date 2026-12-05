@@ -1,0 +1,114 @@
+# ClaimPilot eval gate.
+#
+#   make eval-gate          offline profile: runs on every pull request in CI, no API keys
+#   make eval-gate-live     live profile: real models, needs keys (local .env or GitHub secrets)
+#
+# Each check has a hard floor or ceiling (`min` / `max`). Checks with a
+# `tolerance` are also compared with the committed baseline in eval/baseline/:
+# the value may not get worse than the baseline by more than the tolerance,
+# even while it is still above the floor. That catches slow erosion.
+#
+# Change a threshold or the baseline in a pull request of its own, with the
+# reason in the description. `make eval-baseline` refreshes the baseline.
+
+[profiles.offline]
+description = "Answer-key LLM: measures everything around the model (OCR, masking, boxes, rules, retrieval, fraud model, routing, budgets). No keys."
+
+[[profiles.offline.suites]]
+name = "extraction"
+module = "claimpilot.evaluation.extraction"
+args = ["--n", "20", "--oracle"]
+report = "extraction-oracle-n20"
+checks = [
+  { metric = "field_accuracy_extracted_docs.rate", min = 0.99, tolerance = 0.005, label = "Field accuracy on documents read" },
+  { metric = "field_accuracy.rate", min = 0.95, tolerance = 0.01, label = "Field accuracy, all documents" },
+  { metric = "classification.rate", min = 0.98, label = "Document type correct" },
+  { metric = "bbox_iou_at_0_5.rate", min = 0.97, tolerance = 0.01, label = "Boxes overlapping the truth (IoU >= 0.5)" },
+  { metric = "claims_escalated", max = 5, label = "Claims escalated (unreadable scans)" },
+  { metric = "llm_calls_per_claim_mean", max = 4, label = "LLM calls per claim" },
+]
+
+[[profiles.offline.suites]]
+name = "policy"
+module = "claimpilot.evaluation.policy"
+args = ["--n", "300", "--oracle"]
+report = "policy-oracle-n300"
+checks = [
+  { metric = "decision_accuracy", min = 0.99, tolerance = 0.005, label = "Decision accuracy" },
+  { metric = "payable_exact", min = 0.98, tolerance = 0.005, label = "Payable amount exact" },
+  { metric = "citation_validity", min = 1.0, label = "Every citation is a real clause" },
+  { metric = "citation_accuracy", min = 0.98, label = "Cited clauses correct" },
+  { metric = "retrieval_context_recall", min = 0.98, label = "Retrieval finds the clauses a claim needs" },
+  { metric = "retrieval_benchmark.hybrid.recall_at_5", min = 0.95, tolerance = 0.025, label = "Hybrid retrieval recall@5" },
+  { metric = "retrieval_benchmark.hybrid.mrr", min = 0.80, tolerance = 0.03, label = "Hybrid retrieval MRR" },
+  { metric = "escalated", max = 3, label = "Claims escalated" },
+]
+
+[[profiles.offline.suites]]
+name = "fraud"
+module = "claimpilot.evaluation.fraud"
+args = []
+report = "fraud"
+checks = [
+  { metric = "pr_auc", min = 0.95, tolerance = 0.02, label = "PR-AUC" },
+  { metric = "recall_at_review", min = 0.90, tolerance = 0.03, label = "Fraud caught at the review threshold" },
+  { metric = "false_alarm_rate", max = 0.03, label = "Honest claims flagged by the model" },
+  { metric = "rules_recall", min = 0.95, label = "Fraud caught by rule flags" },
+]
+
+[[profiles.offline.suites]]
+name = "pipeline"
+module = "claimpilot.evaluation.pipeline"
+args = ["--oracle", "--n", "100", "--quiet"]
+report = "pipeline-oracle-n100"
+checks = [
+  { metric = "fraud_paid_automatically", max = 0, label = "Fraud paid without a person" },
+  { metric = "fraud_sent_to_human", min = 1.0, label = "Fraud sent to a person" },
+  { metric = "auto_decision_accuracy", min = 0.99, label = "Automatic decisions correct" },
+  { metric = "final_accuracy", min = 0.99, label = "Final decisions correct (after review)" },
+  { metric = "straight_through_rate", min = 0.35, tolerance = 0.05, label = "Decided without a person" },
+  { metric = "legit_flagged_for_fraud", max = 0.06, label = "Honest claims sent for a fraud look" },
+  { metric = "budget_breaches", max = 0, label = "Budget breaches" },
+  { metric = "failed_steps", max = 0, aggregate = "sum", label = "Failed graph steps" },
+  { metric = "llm_calls_max", max = 12, label = "Most LLM calls on one claim" },
+  { metric = "cost_inr_max", max = 25, label = "Most expensive claim (Rs)" },
+]
+
+[profiles.live]
+description = "Real models on a small sample. Costs a few rupees; needs ANTHROPIC_API_KEY and GROQ_API_KEY."
+
+[[profiles.live.suites]]
+name = "extraction"
+module = "claimpilot.evaluation.extraction"
+args = ["--n", "10"]
+report = "extraction-live-n10"
+checks = [
+  { metric = "field_accuracy_extracted_docs.rate", min = 0.93, label = "Field accuracy on documents read" },
+  { metric = "classification.rate", min = 0.95, label = "Document type correct" },
+  { metric = "bbox_iou_at_0_5.rate", min = 0.85, label = "Boxes overlapping the truth" },
+  { metric = "cost_inr_per_claim_mean", max = 5, label = "Cost per claim (Rs)" },
+  { metric = "latency_ms_p95", max = 60000, label = "Latency p95 (ms)" },
+]
+
+[[profiles.live.suites]]
+name = "policy"
+module = "claimpilot.evaluation.policy"
+args = ["--n", "30"]
+report = "policy-live-n30"
+checks = [
+  { metric = "decision_accuracy", min = 0.90, label = "Decision accuracy" },
+  { metric = "citation_validity", min = 1.0, label = "Every citation is a real clause" },
+  { metric = "cost_inr_per_claim", max = 2, label = "Cost per claim (Rs)" },
+]
+
+[[profiles.live.suites]]
+name = "pipeline"
+module = "claimpilot.evaluation.pipeline"
+args = ["--n", "10", "--quiet"]
+report = "pipeline-live-n10"
+checks = [
+  { metric = "fraud_paid_automatically", max = 0, label = "Fraud paid without a person" },
+  { metric = "auto_decision_accuracy", min = 0.95, label = "Automatic decisions correct" },
+  { metric = "budget_breaches", max = 0, label = "Budget breaches" },
+  { metric = "cost_inr_max", max = 25, label = "Most expensive claim (Rs)" },
+]

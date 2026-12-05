@@ -35,6 +35,7 @@ from claimpilot.graph.pipeline import ClaimGraph, Services
 from claimpilot.graph.recorder import DbRecorder
 from claimpilot.graph.state import ClaimInput, ClaimState
 from claimpilot.llm import FakeProvider, LLMClient
+from claimpilot.observability import configure_tracing
 
 log = logging.getLogger(__name__)
 
@@ -104,6 +105,7 @@ def main(argv: list[str] | None = None) -> int:
         update={"cheap_model": "oracle:text", "reasoning_model": "oracle:vision"}
     )
 
+    configure_tracing(settings)
     engine = make_engine(settings.database_url)
 
     def open_session():  # type: ignore[no-untyped-def]

@@ -195,6 +195,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/evals/gates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Eval Gates
+         * @description The latest eval gate result per profile (eval/reports/gate-*.json).
+         */
+        get: operations["eval_gates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -711,6 +731,67 @@ export interface components {
          * @enum {string}
          */
         FraudPattern: "inflated_bill" | "early_policy_claim" | "duplicate_bill" | "unusual_length_of_stay";
+        /** GateCheck */
+        GateCheck: {
+            /** Baseline */
+            baseline: number | null;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "min" | "max";
+            /** Label */
+            label: string;
+            /** Metric */
+            metric: string;
+            /** Note */
+            note: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pass" | "fail" | "regressed" | "missing";
+            /** Threshold */
+            threshold: number;
+            /** Tolerance */
+            tolerance: number | null;
+            /** Value */
+            value: number | null;
+        };
+        /**
+         * GateReport
+         * @description The last eval gate run for one profile (offline in CI, or live).
+         */
+        GateReport: {
+            /** Description */
+            description: string;
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+            /** Passed */
+            passed: boolean;
+            /** Profile */
+            profile: string;
+            /** Suites */
+            suites: components["schemas"]["GateSuite"][];
+        };
+        /** GateSuite */
+        GateSuite: {
+            /** Checks */
+            checks: components["schemas"]["GateCheck"][];
+            /** Exit Code */
+            exit_code: number | null;
+            /** Name */
+            name: string;
+            /** Passed */
+            passed: boolean;
+            /** Report */
+            report: string;
+            /** Seconds */
+            seconds: number | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1472,6 +1553,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvalReport"][];
+                };
+            };
+        };
+    };
+    eval_gates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateReport"][];
                 };
             };
         };

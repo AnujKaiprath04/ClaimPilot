@@ -205,6 +205,37 @@ class ErrorOut(ApiModel):
     detail: str
 
 
+class GateCheck(ApiModel):
+    label: str
+    metric: str
+    value: float | None
+    threshold: float
+    direction: Literal["min", "max"]
+    baseline: float | None
+    tolerance: float | None
+    status: Literal["pass", "fail", "regressed", "missing"]
+    note: str
+
+
+class GateSuite(ApiModel):
+    name: str
+    report: str
+    passed: bool
+    seconds: float | None
+    exit_code: int | None
+    checks: list[GateCheck]
+
+
+class GateReport(ApiModel):
+    """The last eval gate run for one profile (offline in CI, or live)."""
+
+    profile: str
+    description: str
+    passed: bool
+    finished_at: datetime
+    suites: list[GateSuite]
+
+
 class EvalReport(ApiModel):
     name: str
     """File stem, e.g. "pipeline-oracle-n300"."""

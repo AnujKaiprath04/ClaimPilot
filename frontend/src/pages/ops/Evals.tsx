@@ -6,6 +6,7 @@ import { BarList } from "../../components/Bars";
 import { Empty, ErrorBox, Loading, PageHead, StatTile } from "../../components/Common";
 import { useApi } from "../../auth";
 import { formatCost, formatDateTime, formatMs, formatPct } from "../../lib/format";
+import { GatePanel } from "./GatePanel";
 
 type Fmt = "pct" | "cost" | "ms" | "count" | "num";
 interface Headline { key: string; label: string; fmt: Fmt; path?: string[] }
@@ -74,9 +75,22 @@ export function EvalCenter() {
     },
   });
 
+  const gates = useQuery({
+    queryKey: ["eval-gates"],
+    queryFn: async () => {
+      const { data } = await api.client.GET("/api/evals/gates");
+      if (!data) throw new Error("Could not load the eval gate");
+      return data;
+    },
+  });
+
   return (
     <>
       <PageHead title="Eval center" sub="The latest offline evaluation of each part of the pipeline (eval/reports)." />
+      {gates.data && gates.data.length > 0 ? (
+        <div style={{ marginBottom: 16 }}><GatePanel gates={gates.data} /></div>
+      ) : null}
+      {gates.data?.length === 0 ? <Empty>The eval gate has not run yet. Run <code>make eval-gate</code>.</Empty> : null}
       {reports.isPending ? <Loading /> : null}
       {reports.error ? <ErrorBox error={reports.error} /> : null}
       {reports.data?.length === 0 ? <Empty>No reports yet. Run <code>make eval-pipeline-offline</code>.</Empty> : null}

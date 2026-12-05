@@ -12,8 +12,8 @@ for fraud such as inflated or duplicated bills. ClaimPilot automates the routine
 and hands the hard ones to a reviewer with the evidence laid out: every finding cites
 the exact policy clause and points at the exact spot on the document.
 
-**Status:** Phases 1 to 7 of 9 are done: the agents, the claim graph, the API and the web app.
-The eval CI gate and the AWS deployment come next. See the [roadmap](#roadmap).
+**Status:** Phases 1 to 8 of 9 are done: the agents, the claim graph, the API, the web app and
+the eval gate that every pull request must pass. The AWS deployment comes next. See the [roadmap](#roadmap).
 
 ![Reviewer workbench: the hospital bill with every extracted field boxed, the AI recommendation with cited clauses, and the fraud screen](docs/screenshots/workbench.png)
 
@@ -54,6 +54,8 @@ flowchart LR
 | `backend/prompts` | Versioned prompt files (`extract/*.v1.md`, `policy/judge.v1.md`, `decision/explain.v1.md`). |
 | `backend/claimpilot/evaluation` | Extraction, policy, fraud and end-to-end pipeline evals (field accuracy, box IoU, decision and payable accuracy, citation checks, retrieval recall, PR-AUC, cost, latency), live or offline (`--oracle`). |
 | `data/claimgen` | Synthetic data generator: 300 claims across 12 scenarios (15% fraud), rendered as PDFs in three hospital layouts plus degraded "scans", with a bounding box for every printed field. |
+| `eval/gate.toml` + `evaluation/gate.py` | Eval gate: runs every eval, checks each metric against a floor or ceiling and against the committed baseline (`eval/baseline`), fails CI on a miss. |
+| `backend/claimpilot/observability` | Langfuse tracing: one trace per claim run, a span per graph node, a generation per LLM call with tokens and cost. Off by default. |
 | `compose.yaml` | Postgres 17 + pgvector, and self-hosted Langfuse for LLM tracing. |
 
 ### The synthetic dataset
@@ -126,6 +128,30 @@ reviewer who knows the answer key, so pause and resume are exercised too. The re
 safety numbers: how accurate the automatic decisions are and whether any fraud was paid out
 automatically ([offline report](eval/reports/pipeline-oracle-n300.md)).
 
+### Eval gate
+
+```bash
+make eval-gate          # every offline eval + the gate, as CI runs it (~8 min, no keys)
+make eval-gate-check    # re-check existing reports without re-running
+make eval-gate-live     # real models on a small sample (needs keys in your local .env)
+make eval-baseline      # accept the current reports as the new baseline
+```
+
+Every pull request runs the offline gate in CI. It fails when a metric crosses its limit
+in [`eval/gate.toml`](eval/gate.toml) (for example: any fraud paid without a person, any
+citation to a clause that does not exist, field accuracy under 99% on readable documents) or
+gets worse than the committed baseline by more than its tolerance. The result is posted as
+the job summary and shown in the eval center ([latest result](eval/reports/gate-offline.md)).
+The live gate runs from the Actions tab ("Live eval"), with keys stored as repository secrets.
+
+### Tracing
+
+`make up` starts a self-hosted Langfuse at http://localhost:3000 (sign in with
+`LANGFUSE_ADMIN_EMAIL` / `LANGFUSE_ADMIN_PASSWORD` from `.env`). Set `TRACING_ENABLED=true` and
+every claim run becomes a trace: the graph nodes as spans and each LLM call with its prompt id,
+tokens and cost. A claim's runs (before and after review) share a session. Prompts and outputs
+are sent only with `TRACING_CAPTURE_CONTENT=true`.
+
 ### API
 
 ```bash
@@ -182,7 +208,7 @@ your local `.env`, which git ignores; never in `.env.example`, an issue, or a co
 5. ✅ LangGraph orchestration, decision agent, confidence router, budgets
 6. ✅ FastAPI (REST + SSE), generated TypeScript client
 7. ✅ Frontend: claimant portal, reviewer workbench, ops dashboard, eval center, audit explorer
-8. Evaluation harness and CI eval gate
+8. ✅ Evaluation harness, CI eval gate, Langfuse tracing
 9. AWS deployment and polish
 
 Design decisions and their reasons are logged in [DECISIONS.md](DECISIONS.md).

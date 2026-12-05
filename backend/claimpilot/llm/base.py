@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Literal, Protocol
 
+from claimpilot.observability.tracing import get_tracer
+
 Role = Literal["user", "assistant"]
 
 
@@ -119,4 +121,11 @@ class LLMClient:
         provider = self.providers.get(spec.provider)
         if provider is None:
             raise LLMError(f"no provider registered for {spec.provider!r} (missing API key?)")
-        return provider.complete(request, spec.model)
+        with get_tracer().generation(request, model_spec) as generation:
+            try:
+                response = provider.complete(request, spec.model)
+            except BaseException as e:
+                generation.fail(e)
+                raise
+            generation.finish(response)
+            return response

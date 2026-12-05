@@ -376,3 +376,7 @@ def test_preview_and_evals(env: Any, tokens: dict[str, Any], digital_dataset: Pa
     assert {"pipeline", "fraud"} <= kinds
     assert all(rep["markdown"] for rep in reports if rep["kind"] == "pipeline")
     assert client.get("/api/evals", headers=tokens["claimant"]).status_code == 403
+    assert not any(rep["name"].startswith("gate-") for rep in reports)
+    gates = client.get("/api/evals/gates", headers=tokens["admin"]).json()
+    assert [g["profile"] for g in gates] == ["offline"] and gates[0]["passed"] is True
+    assert client.get("/api/evals/gates", headers=tokens["claimant"]).status_code == 403

@@ -11,7 +11,14 @@ from sqlalchemy import func, select
 
 from claimpilot.app import service
 from claimpilot.app.context import Ctx, DbSession, Staff
-from claimpilot.app.schemas import AuditEntry, AuditTrail, ErrorOut, EvalReport, OpsSummary
+from claimpilot.app.schemas import (
+    AuditEntry,
+    AuditTrail,
+    ErrorOut,
+    EvalReport,
+    GateReport,
+    OpsSummary,
+)
 from claimpilot.audit import timeline, verify_chain
 from claimpilot.db.models import AgentStep, Claim, ReviewAction
 from claimpilot.domain import ClaimStatus, Route
@@ -95,6 +102,8 @@ def eval_reports(ctx: Ctx, _: Staff) -> list[EvalReport]:
     root = Path(ctx.settings.eval_reports_dir)
     out = []
     for path in sorted(root.glob("*.json")):
+        if path.stem.startswith("gate-"):
+            continue
         try:
             metrics = json.loads(path.read_text())
         except (OSError, json.JSONDecodeError):
@@ -111,3 +120,15 @@ def eval_reports(ctx: Ctx, _: Staff) -> list[EvalReport]:
             )
         )
     return sorted(out, key=lambda r: r.updated_at, reverse=True)
+
+
+@router.get("/evals/gates")
+def eval_gates(ctx: Ctx, _: Staff) -> list[GateReport]:
+    """The latest eval gate result per profile (eval/reports/gate-*.json)."""
+    out = []
+    for path in sorted(Path(ctx.settings.eval_reports_dir).glob("gate-*.json")):
+        try:
+            out.append(GateReport.model_validate_json(path.read_text()))
+        except (OSError, ValueError):
+            continue
+    return out
