@@ -5,7 +5,7 @@ N ?= 300
 SEED ?= 42
 
 .PHONY: help setup up down db-up db-reset migrate migration db-check lint fmt typecheck \
-        test test-unit cov check generate generate-sample clean
+        test test-unit cov check generate generate-sample eval-extract eval-extract-offline clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -68,6 +68,13 @@ generate: ## Generate the synthetic dataset: make generate N=300 SEED=42
 
 generate-sample: ## Quick 24-claim dataset for poking around
 	uv run claimgen generate --n 24 --seed $(SEED) --out data/synthetic-sample
+
+# ---------------------------------------------------------------- evaluation
+eval-extract: ## Live extraction eval (needs keys in your local .env): make eval-extract EVAL_N=20
+	uv run python -m claimpilot.evaluation.extraction --n $(or $(EVAL_N),20)
+
+eval-extract-offline: ## Same eval with a perfect fake LLM: tests OCR, masking, boxes. No keys.
+	uv run python -m claimpilot.evaluation.extraction --n $(or $(EVAL_N),20) --oracle
 
 clean: ## Remove caches and generated data
 	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov data/synthetic data/synthetic-sample

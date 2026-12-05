@@ -12,7 +12,15 @@ from claimpilot.domain.claim import (
     Route,
     SyntheticClaim,
 )
-from claimpilot.domain.common import BoundingBox, DocumentType, Gender, Money, to_inr
+from claimpilot.domain.common import (
+    BoundingBox,
+    DocumentType,
+    Gender,
+    Money,
+    canonical,
+    format_inr,
+    to_inr,
+)
 from claimpilot.domain.documents import (
     BillCategory,
     BillLineItem,
@@ -51,5 +59,7 @@ __all__ = [
     "RenderedDocument",
     "Route",
     "SyntheticClaim",
+    "canonical",
+    "format_inr",
     "to_inr",
 ]

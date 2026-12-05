@@ -14,6 +14,8 @@ from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from claimgen.dataset import GenerationConfig, generate
+
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_TEST_DB = "postgresql+psycopg://claimpilot:claimpilot@localhost:5432/claimpilot_test"
 
@@ -58,3 +60,20 @@ def db_session(migrated_engine: Engine) -> Iterator[Session]:
         finally:
             session.close()
             trans.rollback()
+
+
+# ------------------------------------------------------------- synthetic documents
+@pytest.fixture(scope="session")
+def digital_dataset(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """12 claims rendered as clean PDFs (no OCR needed, fast)."""
+    out = tmp_path_factory.mktemp("digital")
+    generate(GenerationConfig(n=12, seed=3, scan_rate=0.0, low_quality_rate=0.0), out)
+    return out
+
+
+@pytest.fixture(scope="session")
+def scanned_dataset(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """12 claims rendered as degraded scans (readable quality). Tests OCR only a few."""
+    out = tmp_path_factory.mktemp("scanned")
+    generate(GenerationConfig(n=12, seed=4, scan_rate=1.0, low_quality_rate=0.0), out)
+    return out

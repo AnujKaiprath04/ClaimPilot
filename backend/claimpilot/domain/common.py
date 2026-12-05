@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from typing import Annotated, Self
@@ -18,6 +19,36 @@ def _quantize_inr(value: Decimal) -> Decimal:
 def to_inr(value: Decimal | int | str) -> Decimal:
     """Round any numeric value to whole paise, the smallest unit of INR."""
     return _quantize_inr(Decimal(value))
+
+
+def canonical(value: object) -> str:
+    """One string form per value, used for ground-truth labels and extracted fields:
+    ISO dates, plain two-decimal amounts, lower-case booleans and enum values."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, Decimal):
+        return f"{value:.2f}"
+    if isinstance(value, StrEnum):
+        return value.value
+    return str(value)
+
+
+def format_inr(amount: Decimal) -> str:
+    """Format with Indian digit grouping: 1234567.5 -> '12,34,567.50'."""
+    sign = "-" if amount < 0 else ""
+    whole, frac = f"{abs(amount):.2f}".split(".")
+    if len(whole) > 3:
+        head, tail = whole[:-3], whole[-3:]
+        groups: list[str] = []
+        while len(head) > 2:
+            groups.insert(0, head[-2:])
+            head = head[:-2]
+        if head:
+            groups.insert(0, head)
+        whole = ",".join([*groups, tail])
+    return f"{sign}{whole}.{frac}"
 
 
 Money = Annotated[

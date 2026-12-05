@@ -37,6 +37,12 @@ flowchart LR
 | `backend/claimpilot/domain` | Typed Pydantic v2 schema for policies, claim forms, hospital bills, discharge summaries, decisions and ground-truth labels. Money is `Decimal`; bills must add up. |
 | `backend/claimpilot/db` + `backend/alembic` | Postgres + pgvector schema: users, policies, claims, documents, extracted fields, agent steps, review actions, policy clauses, audit log. |
 | `backend/claimpilot/audit` | Append-only, hash-chained audit log. Updates and deletes are blocked by triggers; tampering is detectable. |
+| `backend/claimpilot/llm` | Provider-agnostic LLM client (Claude, Groq, a fake for tests), cost per call in rupees. |
+| `backend/claimpilot/documents` | PDF text layer or OCR (RapidOCR, skew-aware rows), document-type classifier. |
+| `backend/claimpilot/guardrails` | PII masking for text and images (fails closed), per-claim call/token caps, schema-validated LLM calls with 2 retries then escalation. |
+| `backend/claimpilot/agents/extract` | Extraction agent: routes each page to a text or vision model, validates bills add up, locates every value on the page (bounding box) and scores confidence. |
+| `backend/prompts` | Versioned prompt files (`extract/*.v1.md`). |
+| `backend/claimpilot/evaluation` | Extraction eval: field accuracy, box IoU, escalations, cost and latency, live or offline (`--oracle`). |
 | `data/claimgen` | Synthetic data generator: 300 claims across 12 scenarios (15% fraud), rendered as PDFs in three hospital layouts plus degraded "scans", with a bounding box for every printed field. |
 | `compose.yaml` | Postgres 17 + pgvector, and self-hosted Langfuse for LLM tracing. |
 
@@ -70,10 +76,20 @@ make generate     # 300 synthetic claims into data/synthetic/
 
 `make db-up` starts only Postgres if you don't need Langfuse. `make help` lists everything.
 
+### Extraction eval
+
+```bash
+make eval-extract-offline          # no API keys: perfect fake LLM, tests OCR, masking, boxes
+make eval-extract EVAL_N=20        # live: needs ANTHROPIC_API_KEY / GROQ_API_KEY in your local .env
+```
+
+Reports go to `eval/reports/extraction-{oracle,live}-n20.{md,json}`. API keys belong only in
+your local `.env`, which git ignores; never in `.env.example`, an issue, or a commit.
+
 ## Roadmap
 
 1. ✅ Foundations: scaffold, tooling, compose, schema, synthetic data, DB + audit log
-2. Extraction agent (PDF/image parsing, schema-validated LLM extraction, field boxes)
+2. ✅ Extraction agent (PDF/image parsing, PII masking, schema-validated LLM extraction, field boxes)
 3. Policy RAG agent (clause-level chunking, pgvector retrieval, cited findings)
 4. Fraud model (XGBoost + SHAP, tracked in MLflow)
 5. LangGraph orchestration, decision agent, confidence router, budgets
@@ -88,3 +104,6 @@ Design decisions and their reasons are logged in [DECISIONS.md](DECISIONS.md).
 
 - Synthetic data only, one policy product (Arogya Sanjeevani), English documents.
 - Generator prices are plausible, not actuarial.
+- Pages too degraded to OCR are escalated to a human rather than sent to a model, because
+  masking cannot be verified on them.
+- Single-page documents only; multi-page bills are a later extension.
