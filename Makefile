@@ -5,7 +5,7 @@ N ?= 300
 SEED ?= 42
 
 .PHONY: help setup up down db-up db-reset migrate migration db-check lint fmt typecheck \
-        test test-unit cov check generate generate-sample eval-extract eval-extract-offline ingest-policy eval-policy eval-policy-offline clean
+        test test-unit cov check generate generate-sample eval-extract eval-extract-offline ingest-policy eval-policy eval-policy-offline train-fraud eval-fraud mlflow-ui clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -84,6 +84,15 @@ eval-policy: ## Live policy-agent eval (needs GROQ_API_KEY in your local .env): 
 
 eval-policy-offline: ## Policy eval with the answer key as the LLM, plus the retrieval benchmark. No keys.
 	uv run python -m claimpilot.evaluation.policy --n $(or $(EVAL_N),300) --oracle
+
+train-fraud: ## Train the fraud model (XGBoost) on 4,000 generated claims; logs the run to MLflow
+	uv run python -m claimpilot.fraud.train
+
+eval-fraud: ## Score data/synthetic with the saved fraud model (PR-AUC, precision/recall, per pattern)
+	uv run python -m claimpilot.evaluation.fraud
+
+mlflow-ui: ## Browse fraud training runs at http://localhost:5000
+	uv run mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000
 
 clean: ## Remove caches and generated data
 	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov data/synthetic data/synthetic-sample

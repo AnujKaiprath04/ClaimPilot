@@ -43,8 +43,9 @@ flowchart LR
 | `backend/claimpilot/agents/extract` | Extraction agent: routes each page to a text or vision model, validates bills add up, locates every value on the page (bounding box) and scores confidence. |
 | `backend/claimpilot/rag` + `data/policy` | Policy wording split into 66 cited clauses; hybrid retrieval (pgvector + Postgres full-text, rank fusion) with offline embeddings. |
 | `backend/claimpilot/agents/policy` | Policy agent: retrieves the clauses a claim touches, asks the LLM the reading questions, applies limits, deductions and co-pay as rules, and cites a clause for every finding. |
+| `backend/claimpilot/fraud` + `models/fraud` | Fraud model: 15 investigator-style features, XGBoost with per-claim SHAP explanations, rule flags, duplicate-bill search over earlier claims. A high score routes to a human; it never rejects. |
 | `backend/prompts` | Versioned prompt files (`extract/*.v1.md`, `policy/judge.v1.md`). |
-| `backend/claimpilot/evaluation` | Extraction and policy evals (field accuracy, box IoU, decision and payable accuracy, citation checks, retrieval recall, cost, latency), live or offline (`--oracle`). |
+| `backend/claimpilot/evaluation` | Extraction, policy and fraud evals (field accuracy, box IoU, decision and payable accuracy, citation checks, retrieval recall, PR-AUC, cost, latency), live or offline (`--oracle`). |
 | `data/claimgen` | Synthetic data generator: 300 claims across 12 scenarios (15% fraud), rendered as PDFs in three hospital layouts plus degraded "scans", with a bounding box for every printed field. |
 | `compose.yaml` | Postgres 17 + pgvector, and self-hosted Langfuse for LLM tracing. |
 
@@ -93,6 +94,19 @@ make eval-policy-offline           # no keys: answer-key LLM + retrieval benchma
 make eval-policy EVAL_N=50         # live: needs GROQ_API_KEY in your local .env
 ```
 
+### Fraud model
+
+```bash
+make train-fraud                   # ~15 s: train, pick thresholds, write models/fraud and the report
+make eval-fraud                    # re-score data/synthetic with the saved model
+make mlflow-ui                     # compare training runs at http://localhost:5000
+```
+
+On the 300-claim test set the model reaches PR-AUC 0.99, catches 93% of fraud at the review
+threshold with 0.8% false alarms, against 98% caught with 5.5% false alarms for the rule flags
+alone ([full report](eval/reports/fraud.md)). The fraud here is synthetic and cleaner than real
+fraud, so treat these numbers as a pipeline check, not a real-world estimate.
+
 Reports go to `eval/reports/`. API keys belong only in
 your local `.env`, which git ignores; never in `.env.example`, an issue, or a commit.
 
@@ -101,7 +115,7 @@ your local `.env`, which git ignores; never in `.env.example`, an issue, or a co
 1. ✅ Foundations: scaffold, tooling, compose, schema, synthetic data, DB + audit log
 2. ✅ Extraction agent (PDF/image parsing, PII masking, schema-validated LLM extraction, field boxes)
 3. ✅ Policy RAG agent (clause-level chunking, hybrid pgvector + full-text retrieval, cited findings)
-4. Fraud model (XGBoost + SHAP, tracked in MLflow)
+4. ✅ Fraud model (XGBoost + SHAP, tracked in MLflow)
 5. LangGraph orchestration, decision agent, confidence router, budgets
 6. FastAPI (REST + SSE), generated TypeScript client
 7. Frontend: claimant portal, reviewer workbench, ops dashboard, eval center, audit explorer
@@ -116,4 +130,6 @@ Design decisions and their reasons are logged in [DECISIONS.md](DECISIONS.md).
 - Generator prices are plausible, not actuarial.
 - Pages too degraded to OCR are escalated to a human rather than sent to a model, because
   masking cannot be verified on them.
+- Fraud patterns are generated, so the fraud model's metrics are optimistic; early-policy
+  claims between 60 and 75 days overlap with legitimate ones and are the weakest pattern.
 - Single-page documents only; multi-page bills are a later extension.

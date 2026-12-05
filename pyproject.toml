@@ -23,6 +23,8 @@ dependencies = [
     "anthropic>=2.17.0",
     "groq>=1.7.0",
     "wordllama>=0.4.0.post1",
+    "xgboost-cpu>=3.2.0",
+    "scikit-learn>=1.9.1",
 ]
 
 [dependency-groups]
@@ -33,6 +35,12 @@ dev = [
     "mypy>=1.13",
     "pre-commit>=4.0",
 ]
+ml = [
+    "mlflow>=3.18.0",
+]
+
+[tool.uv]
+default-groups = ["dev", "ml"]
 
 [project.scripts]
 claimgen = "claimgen.cli:app"
@@ -82,7 +90,7 @@ explicit_package_bases = true
 files = ["backend/claimpilot", "data/claimgen", "backend/tests"]
 
 [[tool.mypy.overrides]]
-module = ["reportlab.*", "faker.*", "pgvector.*", "pymupdf.*", "wordllama.*"]
+module = ["reportlab.*", "faker.*", "pgvector.*", "pymupdf.*", "wordllama.*", "sklearn.*", "mlflow.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

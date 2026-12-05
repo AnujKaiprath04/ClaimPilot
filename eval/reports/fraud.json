@@ -1,0 +1,52 @@
+{
+  "claims": 300,
+  "fraud": 45,
+  "pr_auc": 0.9888,
+  "roc_auc": 0.9984,
+  "review_threshold": 0.7147,
+  "high_threshold": 0.75,
+  "precision_at_review": 0.9545,
+  "recall_at_review": 0.9333,
+  "precision_at_high": 0.9744,
+  "recall_at_high": 0.8444,
+  "false_alarm_rate": 0.0078,
+  "rules_precision": 0.7586,
+  "rules_recall": 0.9778,
+  "rules_false_alarm_rate": 0.0549,
+  "recall_by_pattern": {
+    "duplicate_bill": {
+      "n": 11,
+      "model": 1.0,
+      "rules": 1.0
+    },
+    "early_policy_claim": {
+      "n": 12,
+      "model": 0.75,
+      "rules": 1.0
+    },
+    "inflated_bill": {
+      "n": 12,
+      "model": 1.0,
+      "rules": 0.9167
+    },
+    "unusual_length_of_stay": {
+      "n": 10,
+      "model": 1.0,
+      "rules": 1.0
+    }
+  },
+  "mean_score_by_scenario": {
+    "cataract_sublimit": 0.1763,
+    "clean": 0.1881,
+    "fraud_duplicate_bill": 0.8076,
+    "fraud_early_policy": 0.7309,
+    "fraud_inflated_bill": 0.848,
+    "fraud_unusual_los": 0.8283,
+    "icu_excess": 0.1763,
+    "initial_waiting": 0.2018,
+    "non_payables": 0.182,
+    "ped_waiting": 0.1818,
+    "room_rent_excess": 0.2,
+    "specific_waiting": 0.1806
+  }
+}

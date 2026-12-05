@@ -31,3 +31,6 @@ frontend/dist/
 .idea/
 .vscode/
 data/synthetic-sample/
+data/train/
+mlruns/
+mlflow.db
