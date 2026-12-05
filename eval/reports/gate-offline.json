@@ -1,0 +1,352 @@
+{
+  "profile": "offline",
+  "description": "Answer-key LLM: measures everything around the model (OCR, masking, boxes, rules, retrieval, fraud model, routing, budgets). No keys.",
+  "finished_at": "2026-12-05T12:04:48+00:00",
+  "suites": [
+    {
+      "name": "extraction",
+      "report": "extraction-oracle-n20",
+      "seconds": null,
+      "exit_code": null,
+      "checks": [
+        {
+          "label": "Field accuracy on documents read",
+          "metric": "field_accuracy_extracted_docs.rate",
+          "value": 1.0,
+          "threshold": 0.99,
+          "direction": "min",
+          "baseline": null,
+          "tolerance": 0.005,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Field accuracy, all documents",
+          "metric": "field_accuracy.rate",
+          "value": 0.976,
+          "threshold": 0.95,
+          "direction": "min",
+          "baseline": null,
+          "tolerance": 0.01,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Document type correct",
+          "metric": "classification.rate",
+          "value": 1.0,
+          "threshold": 0.98,
+          "direction": "min",
+          "baseline": null,
+          "tolerance": null,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Boxes overlapping the truth (IoU >= 0.5)",
+          "metric": "bbox_iou_at_0_5.rate",
+          "value": 0.9941,
+          "threshold": 0.97,
+          "direction": "min",
+          "baseline": null,
+          "tolerance": 0.01,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Claims escalated (unreadable scans)",
+          "metric": "claims_escalated",
+          "value": 3.0,
+          "threshold": 5.0,
+          "direction": "max",
+          "baseline": null,
+          "tolerance": null,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "LLM calls per claim",
+          "metric": "llm_calls_per_claim_mean",
+          "value": 2.85,
+          "threshold": 4.0,
+          "direction": "max",
+          "baseline": null,
+          "tolerance": null,
+          "status": "pass",
+          "note": ""
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "policy",
+      "report": "policy-oracle-n300",
+      "seconds": null,
+      "exit_code": null,
+      "checks": [
+        {
+          "label": "Decision accuracy",
+          "metric": "decision_accuracy",
+          "value": 1.0,
+          "threshold": 0.99,
+          "direction": "min",
+          "baseline": null,
+          "tolerance": 0.005,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Payable amount exact",
+          "metric": "payable_exact",
+          "value": 1.0,
+          "threshold": 0.98,
+          "direction": "min",
+          "baseline": null,
+          "tolerance": 0.005,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Every citation is a real clause",
+          "metric": "citation_validity",
+          "value": 1.0,
+          "threshold": 1.0,
+          "direction": "min",
+          "baseline": null,
+          "tolerance": null,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Cited clauses correct",
+          "metric": "citation_accuracy",
+          "value": 1.0,
+          "threshold": 0.98,
+          "direction": "min",
+          "baseline": null,
+          "tolerance": null,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Retrieval finds the clauses a claim needs",
+          "metric": "retrieval_context_recall",
+          "value": 1.0,
+          "threshold": 0.98,
+          "direction": "min",
+          "baseline": null,
+          "tolerance": null,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Hybrid retrieval recall@5",
+          "metric": "retrieval_benchmark.hybrid.recall_at_5",
+          "value": 0.975,
+          "threshold": 0.95,
+          "direction": "min",
+          "baseline": null,
+          "tolerance": 0.025,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Hybrid retrieval MRR",
+          "metric": "retrieval_benchmark.hybrid.mrr",
+          "value": 0.8531,
+          "threshold": 0.8,
+          "direction": "min",
+          "baseline": null,
+          "tolerance": 0.03,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Claims escalated",
+          "metric": "escalated",
+          "value": 0.0,
+          "threshold": 3.0,
+          "direction": "max",
+          "baseline": null,
+          "tolerance": null,
+          "status": "pass",
+          "note": ""
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "fraud",
+      "report": "fraud",
+      "seconds": null,
+      "exit_code": null,
+      "checks": [
+        {
+          "label": "PR-AUC",
+          "metric": "pr_auc",
+          "value": 0.9888,
+          "threshold": 0.95,
+          "direction": "min",
+          "baseline": null,
+          "tolerance": 0.02,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Fraud caught at the review threshold",
+          "metric": "recall_at_review",
+          "value": 0.9333,
+          "threshold": 0.9,
+          "direction": "min",
+          "baseline": null,
+          "tolerance": 0.03,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Honest claims flagged by the model",
+          "metric": "false_alarm_rate",
+          "value": 0.0078,
+          "threshold": 0.03,
+          "direction": "max",
+          "baseline": null,
+          "tolerance": null,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Fraud caught by rule flags",
+          "metric": "rules_recall",
+          "value": 0.9778,
+          "threshold": 0.95,
+          "direction": "min",
+          "baseline": null,
+          "tolerance": null,
+          "status": "pass",
+          "note": ""
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "pipeline",
+      "report": "pipeline-oracle-n100",
+      "seconds": null,
+      "exit_code": null,
+      "checks": [
+        {
+          "label": "Fraud paid without a person",
+          "metric": "fraud_paid_automatically",
+          "value": 0.0,
+          "threshold": 0.0,
+          "direction": "max",
+          "baseline": null,
+          "tolerance": null,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Fraud sent to a person",
+          "metric": "fraud_sent_to_human",
+          "value": 1.0,
+          "threshold": 1.0,
+          "direction": "min",
+          "baseline": null,
+          "tolerance": null,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Automatic decisions correct",
+          "metric": "auto_decision_accuracy",
+          "value": 1.0,
+          "threshold": 0.99,
+          "direction": "min",
+          "baseline": null,
+          "tolerance": null,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Final decisions correct (after review)",
+          "metric": "final_accuracy",
+          "value": 1.0,
+          "threshold": 0.99,
+          "direction": "min",
+          "baseline": null,
+          "tolerance": null,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Decided without a person",
+          "metric": "straight_through_rate",
+          "value": 0.46,
+          "threshold": 0.35,
+          "direction": "min",
+          "baseline": null,
+          "tolerance": 0.05,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Honest claims sent for a fraud look",
+          "metric": "legit_flagged_for_fraud",
+          "value": 0.0241,
+          "threshold": 0.06,
+          "direction": "max",
+          "baseline": null,
+          "tolerance": null,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Budget breaches",
+          "metric": "budget_breaches",
+          "value": 0.0,
+          "threshold": 0.0,
+          "direction": "max",
+          "baseline": null,
+          "tolerance": null,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Failed graph steps",
+          "metric": "failed_steps",
+          "value": 0.0,
+          "threshold": 0.0,
+          "direction": "max",
+          "baseline": null,
+          "tolerance": null,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Most LLM calls on one claim",
+          "metric": "llm_calls_max",
+          "value": 5.0,
+          "threshold": 12.0,
+          "direction": "max",
+          "baseline": null,
+          "tolerance": null,
+          "status": "pass",
+          "note": ""
+        },
+        {
+          "label": "Most expensive claim (Rs)",
+          "metric": "cost_inr_max",
+          "value": 0.05,
+          "threshold": 25.0,
+          "direction": "max",
+          "baseline": null,
+          "tolerance": null,
+          "status": "pass",
+          "note": ""
+        }
+      ],
+      "passed": true
+    }
+  ],
+  "passed": true
+}

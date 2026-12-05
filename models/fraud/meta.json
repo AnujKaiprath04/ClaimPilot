@@ -1,0 +1,46 @@
+{
+  "features": [
+    "days_since_inception",
+    "is_accident",
+    "los_nights",
+    "los_vs_typical",
+    "bill_vs_typical",
+    "unit_price_ratio_median",
+    "unit_price_ratio_max",
+    "claimed_vs_sum_insured",
+    "room_rent_vs_limit",
+    "line_items",
+    "submission_delay_days",
+    "patient_age",
+    "dup_similarity",
+    "dup_line_overlap",
+    "dup_bill_number_match"
+  ],
+  "high_threshold": 0.75,
+  "params": {
+    "colsample_bytree": 0.8,
+    "eta": 0.05,
+    "eval_metric": "aucpr",
+    "lambda": 1.0,
+    "max_depth": 3,
+    "min_child_weight": 2,
+    "nthread": 1,
+    "objective": "binary:logistic",
+    "scale_pos_weight": 5.666666666666667,
+    "seed": 7,
+    "subsample": 0.8
+  },
+  "test": {
+    "false_alarm_rate": 0.0078,
+    "pr_auc": 0.9888,
+    "precision_at_review": 0.9545,
+    "recall_at_review": 0.9333,
+    "roc_auc": 0.9984
+  },
+  "threshold": 0.7147,
+  "train_claims": 4000,
+  "train_seed": 2024,
+  "trees": 34,
+  "val_pr_auc": 0.9976,
+  "version": "fraud-xgb-v1"
+}

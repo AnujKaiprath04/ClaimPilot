@@ -1,0 +1,128 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint and type-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+
+  web:
+    name: Web app (type-check, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  terraform:
+    name: Terraform (fmt, validate)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
+
+  docker:
+    name: Container image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t claimpilot:ci .
+      - name: Image starts and has its runtime pieces
+        run: |
+          docker run --rm --entrypoint python claimpilot:ci -c \
+            "import claimpilot.app.main, claimpilot.worker, pymupdf, rapidocr, onnxruntime; print('ok')"
+
+  eval-gate:
+    name: Eval gate (offline, no API keys)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APP_ENV: ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      # The dataset is deterministic for a seed, so it is cached on the generator's source.
+      - uses: actions/cache@v4
+        id: dataset
+        with:
+          path: data/synthetic
+          key: synthetic-300-42-${{ hashFiles('data/claimgen/**', 'backend/claimpilot/domain/**', 'data/policy/**') }}
+      - if: steps.dataset.outputs.cache-hit != 'true'
+        run: uv run claimgen generate --n 300 --seed 42 --out data/synthetic
+      - name: Run the evals and check the gate
+        run: uv run python -m claimpilot.evaluation.gate run --profile offline
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-reports
+          path: eval/reports/
+
+  test:
+    name: Tests (Postgres + pgvector)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: claimpilot
+          POSTGRES_PASSWORD: claimpilot
+          POSTGRES_DB: claimpilot_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U claimpilot"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      APP_ENV: ci
+      DATABASE_URL: postgresql+psycopg://claimpilot:claimpilot@localhost:5432/claimpilot_test
+      TEST_DATABASE_URL: postgresql+psycopg://claimpilot:claimpilot@localhost:5432/claimpilot_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Migrations match models
+        run: uv run alembic upgrade head && uv run alembic check
+      - name: Tests
+        run: uv run pytest --cov --cov-report=term-missing --cov-report=xml
+      - name: Generator smoke test (300 claims, no rendering)
+        run: uv run claimgen generate --n 300 --no-render --out /tmp/claims

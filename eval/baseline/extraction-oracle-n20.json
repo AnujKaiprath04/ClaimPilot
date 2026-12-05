@@ -1,0 +1,268 @@
+{
+  "mode": "oracle",
+  "claims": 20,
+  "field_accuracy": {
+    "total": 1750,
+    "correct": 1708,
+    "rate": 0.976
+  },
+  "field_accuracy_extracted_docs": {
+    "total": 1708,
+    "correct": 1708,
+    "rate": 1.0
+  },
+  "by_document": {
+    "claim_form": {
+      "total": 280,
+      "correct": 238,
+      "rate": 0.85
+    },
+    "discharge_summary": {
+      "total": 206,
+      "correct": 206,
+      "rate": 1.0
+    },
+    "hospital_bill": {
+      "total": 1264,
+      "correct": 1264,
+      "rate": 1.0
+    }
+  },
+  "by_quality": {
+    "digital_pdf": {
+      "total": 1096,
+      "correct": 1096,
+      "rate": 1.0
+    },
+    "scan": {
+      "total": 612,
+      "correct": 612,
+      "rate": 1.0
+    },
+    "scan_low_quality": {
+      "total": 42,
+      "correct": 0,
+      "rate": 0.0
+    }
+  },
+  "accuracy_by_confidence_band": {
+    "amber": {
+      "total": 2,
+      "correct": 2,
+      "rate": 1.0
+    },
+    "green": {
+      "total": 1697,
+      "correct": 1697,
+      "rate": 1.0
+    },
+    "red": {
+      "total": 9,
+      "correct": 9,
+      "rate": 1.0
+    }
+  },
+  "bbox_iou_at_0_5": {
+    "total": 1708,
+    "correct": 1698,
+    "rate": 0.9941
+  },
+  "bbox_mean_iou": 0.7481,
+  "classification": {
+    "total": 60,
+    "correct": 60,
+    "rate": 1.0
+  },
+  "documents": 60,
+  "documents_escalated": 3,
+  "claims_escalated": 3,
+  "routes": {
+    "text": 57,
+    "none": 3
+  },
+  "escalation_reasons": {
+    "page unreadable": 3
+  },
+  "consistency_issues": {},
+  "cost_inr_per_claim_mean": "0.0285",
+  "llm_calls_per_claim_mean": 2.85,
+  "latency_ms_p50": 2342,
+  "latency_ms_p95": 11932,
+  "sample_failures": [
+    {
+      "claim": "CLM-2026-00038",
+      "path": "claim_form.claim_number",
+      "expected": "CLM-2026-00038",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00038",
+      "path": "claim_form.policy_number",
+      "expected": "AS/SSI/2024/00000063",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00038",
+      "path": "claim_form.patient.member_id",
+      "expected": "M000063-01",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00038",
+      "path": "claim_form.patient.name",
+      "expected": "Aarna Choudhury",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00038",
+      "path": "claim_form.patient.gender",
+      "expected": "female",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00038",
+      "path": "claim_form.patient.date_of_birth",
+      "expected": "2020-05-21",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00038",
+      "path": "claim_form.patient.phone",
+      "expected": "+91 7258738317",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00038",
+      "path": "claim_form.hospital_name",
+      "expected": "Navjeevan Hospital & Research Centre",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00038",
+      "path": "claim_form.admission_date",
+      "expected": "2025-07-29",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00038",
+      "path": "claim_form.discharge_date",
+      "expected": "2025-08-02",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00038",
+      "path": "claim_form.diagnosis",
+      "expected": "Enteric fever (typhoid)",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00038",
+      "path": "claim_form.is_accident",
+      "expected": "false",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00038",
+      "path": "claim_form.claimed_amount",
+      "expected": "23520.00",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00038",
+      "path": "claim_form.submitted_on",
+      "expected": "2025-08-23",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00047",
+      "path": "claim_form.claim_number",
+      "expected": "CLM-2026-00047",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00047",
+      "path": "claim_form.policy_number",
+      "expected": "AS/ARN/2024/00000092",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00047",
+      "path": "claim_form.patient.member_id",
+      "expected": "M000092-01",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00047",
+      "path": "claim_form.patient.name",
+      "expected": "Yoshita Sundaram",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00047",
+      "path": "claim_form.patient.gender",
+      "expected": "female",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00047",
+      "path": "claim_form.patient.date_of_birth",
+      "expected": "1967-10-09",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00047",
+      "path": "claim_form.patient.phone",
+      "expected": "+91 7322638422",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00047",
+      "path": "claim_form.hospital_name",
+      "expected": "Gangatat Heart & Critical Care",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00047",
+      "path": "claim_form.admission_date",
+      "expected": "2025-08-25",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00047",
+      "path": "claim_form.discharge_date",
+      "expected": "2025-08-28",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    },
+    {
+      "claim": "CLM-2026-00047",
+      "path": "claim_form.diagnosis",
+      "expected": "Acute gastroenteritis with dehydration",
+      "got": "<escalated>",
+      "quality": "scan_low_quality"
+    }
+  ]
+}

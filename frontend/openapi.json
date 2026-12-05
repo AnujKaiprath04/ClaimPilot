@@ -1,0 +1,3305 @@
+{
+  "components": {
+    "schemas": {
+      "ActorType": {
+        "enum": [
+          "agent",
+          "human",
+          "system"
+        ],
+        "title": "ActorType",
+        "type": "string"
+      },
+      "AssessmentStatus": {
+        "enum": [
+          "ok",
+          "escalated"
+        ],
+        "title": "AssessmentStatus",
+        "type": "string"
+      },
+      "AuditEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "actor_id": {
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "actor_type": {
+            "$ref": "#/components/schemas/ActorType"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "row_hash": {
+            "title": "Row Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "occurred_at",
+          "actor_type",
+          "actor_id",
+          "event_type",
+          "payload",
+          "row_hash"
+        ],
+        "title": "AuditEntry",
+        "type": "object"
+      },
+      "AuditTrail": {
+        "additionalProperties": false,
+        "properties": {
+          "chain_intact": {
+            "title": "Chain Intact",
+            "type": "boolean"
+          },
+          "claim_number": {
+            "title": "Claim Number",
+            "type": "string"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "claim_number",
+          "entries",
+          "chain_intact"
+        ],
+        "title": "AuditTrail",
+        "type": "object"
+      },
+      "Body_submit_claim": {
+        "properties": {
+          "files": {
+            "items": {
+              "contentMediaType": "application/octet-stream",
+              "format": "binary",
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "member_id": {
+            "maxLength": 40,
+            "minLength": 3,
+            "title": "Member Id",
+            "type": "string"
+          },
+          "policy_number": {
+            "maxLength": 40,
+            "minLength": 6,
+            "title": "Policy Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy_number",
+          "member_id",
+          "files"
+        ],
+        "title": "Body_submit_claim",
+        "type": "object"
+      },
+      "BoundingBox": {
+        "additionalProperties": false,
+        "description": "Location of a value on a page.\n\nCoordinates are normalised to [0, 1] with the origin at the top-left corner,\nso they stay valid whatever resolution the page is rendered at in the UI.",
+        "properties": {
+          "page": {
+            "description": "Zero-based page index",
+            "minimum": 0.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "x0": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "X0",
+            "type": "number"
+          },
+          "x1": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "X1",
+            "type": "number"
+          },
+          "y0": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Y0",
+            "type": "number"
+          },
+          "y1": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Y1",
+            "type": "number"
+          }
+        },
+        "required": [
+          "page",
+          "x0",
+          "y0",
+          "x1",
+          "y1"
+        ],
+        "title": "BoundingBox",
+        "type": "object"
+      },
+      "ClaimCreated": {
+        "additionalProperties": false,
+        "properties": {
+          "claim_number": {
+            "title": "Claim Number",
+            "type": "string"
+          },
+          "documents": {
+            "title": "Documents",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ClaimStatus"
+          }
+        },
+        "required": [
+          "claim_number",
+          "status",
+          "documents"
+        ],
+        "title": "ClaimCreated",
+        "type": "object"
+      },
+      "ClaimDecision": {
+        "additionalProperties": false,
+        "description": "The AI's recommendation. `decision` is None when it could not reach one.",
+        "properties": {
+          "alerts": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "cited_clauses": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Cited Clauses",
+            "type": "array"
+          },
+          "claim_id": {
+            "title": "Claim Id",
+            "type": "string"
+          },
+          "claimed_amount": {
+            "default": "0",
+            "description": "Amount in INR",
+            "title": "Claimed Amount",
+            "type": "string"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfidenceBreakdown"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "escalation_reasons": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Escalation Reasons",
+            "type": "array"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Explanation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fraud_band": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fraud Band"
+          },
+          "fraud_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fraud Score"
+          },
+          "payable_amount": {
+            "default": "0",
+            "description": "Amount in INR",
+            "title": "Payable Amount",
+            "type": "string"
+          },
+          "reasons": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DecisionReason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Route"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "route_reasons": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Route Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "claim_id",
+          "decision"
+        ],
+        "title": "ClaimDecision",
+        "type": "object"
+      },
+      "ClaimDetail": {
+        "additionalProperties": false,
+        "description": "Everything a reviewer needs on one screen.",
+        "properties": {
+          "ai_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Confidence"
+          },
+          "ai_decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ai_payable_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Payable Amount"
+          },
+          "awaiting_review": {
+            "title": "Awaiting Review",
+            "type": "boolean"
+          },
+          "claim_number": {
+            "title": "Claim Number",
+            "type": "string"
+          },
+          "claimed_amount": {
+            "title": "Claimed Amount",
+            "type": "string"
+          },
+          "cost_inr": {
+            "title": "Cost Inr",
+            "type": "string"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClaimDecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentOut"
+            },
+            "title": "Documents",
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldOut"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "final_decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "final_payable_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Payable Amount"
+          },
+          "fraud": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FraudAssessment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "llm_calls": {
+            "title": "Llm Calls",
+            "type": "integer"
+          },
+          "member_id": {
+            "title": "Member Id",
+            "type": "string"
+          },
+          "policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyAssessment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policy_number": {
+            "title": "Policy Number",
+            "type": "string"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewOut"
+            },
+            "title": "Reviews",
+            "type": "array"
+          },
+          "risk_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Score"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Route"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sla_due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sla Due At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ClaimStatus"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "submitted_at": {
+            "format": "date-time",
+            "title": "Submitted At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_number",
+          "status",
+          "policy_number",
+          "member_id",
+          "claimed_amount",
+          "submitted_at",
+          "sla_due_at",
+          "ai_decision",
+          "ai_payable_amount",
+          "ai_confidence",
+          "route",
+          "risk_score",
+          "final_decision",
+          "final_payable_amount",
+          "llm_calls",
+          "cost_inr",
+          "awaiting_review",
+          "documents",
+          "fields",
+          "decision",
+          "policy",
+          "fraud",
+          "steps",
+          "reviews"
+        ],
+        "title": "ClaimDetail",
+        "type": "object"
+      },
+      "ClaimEvent": {
+        "additionalProperties": false,
+        "description": "One server-sent event: a finished graph step, or the claim's new status.",
+        "properties": {
+          "claim_number": {
+            "title": "Claim Number",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "final": {
+            "default": false,
+            "title": "Final",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "step",
+              "status"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ClaimStatus"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StepOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "claim_number",
+          "status"
+        ],
+        "title": "ClaimEvent",
+        "type": "object"
+      },
+      "ClaimStatus": {
+        "enum": [
+          "submitted",
+          "processing",
+          "in_review",
+          "info_requested",
+          "approved",
+          "partially_approved",
+          "rejected"
+        ],
+        "title": "ClaimStatus",
+        "type": "string"
+      },
+      "ClaimSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Confidence"
+          },
+          "ai_decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ai_payable_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Payable Amount"
+          },
+          "claim_number": {
+            "title": "Claim Number",
+            "type": "string"
+          },
+          "claimed_amount": {
+            "title": "Claimed Amount",
+            "type": "string"
+          },
+          "cost_inr": {
+            "title": "Cost Inr",
+            "type": "string"
+          },
+          "final_decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "final_payable_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Payable Amount"
+          },
+          "llm_calls": {
+            "title": "Llm Calls",
+            "type": "integer"
+          },
+          "member_id": {
+            "title": "Member Id",
+            "type": "string"
+          },
+          "policy_number": {
+            "title": "Policy Number",
+            "type": "string"
+          },
+          "risk_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Score"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Route"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sla_due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sla Due At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ClaimStatus"
+          },
+          "submitted_at": {
+            "format": "date-time",
+            "title": "Submitted At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_number",
+          "status",
+          "policy_number",
+          "member_id",
+          "claimed_amount",
+          "submitted_at",
+          "sla_due_at",
+          "ai_decision",
+          "ai_payable_amount",
+          "ai_confidence",
+          "route",
+          "risk_score",
+          "final_decision",
+          "final_payable_amount",
+          "llm_calls",
+          "cost_inr"
+        ],
+        "title": "ClaimSummary",
+        "type": "object"
+      },
+      "ClaimantClaim": {
+        "additionalProperties": false,
+        "description": "What the policyholder sees.",
+        "properties": {
+          "claim_number": {
+            "title": "Claim Number",
+            "type": "string"
+          },
+          "claimed_amount": {
+            "title": "Claimed Amount",
+            "type": "string"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentOut"
+            },
+            "title": "Documents",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "payable_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payable Amount"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ClaimStatus"
+          },
+          "submitted_at": {
+            "format": "date-time",
+            "title": "Submitted At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_number",
+          "status",
+          "submitted_at",
+          "claimed_amount",
+          "payable_amount",
+          "message",
+          "documents"
+        ],
+        "title": "ClaimantClaim",
+        "type": "object"
+      },
+      "ConfidenceBreakdown": {
+        "additionalProperties": false,
+        "properties": {
+          "extraction": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Extraction",
+            "type": "number"
+          },
+          "overall": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Overall",
+            "type": "number"
+          },
+          "policy": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Policy",
+            "type": "number"
+          },
+          "weakest_field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weakest Field"
+          }
+        },
+        "required": [
+          "extraction",
+          "policy",
+          "overall"
+        ],
+        "title": "ConfidenceBreakdown",
+        "type": "object"
+      },
+      "Decision": {
+        "description": "APPROVE: paid in full after the standard co-pay.\nPARTIAL: some deduction beyond co-pay (sub-limits, non-payables, caps).\nREJECT: nothing payable (exclusion, waiting period, fraud).",
+        "enum": [
+          "approve",
+          "partial",
+          "reject"
+        ],
+        "title": "Decision",
+        "type": "string"
+      },
+      "DecisionReason": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_deducted": {
+            "anyOf": [
+              {
+                "description": "Amount in INR",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Deducted"
+          },
+          "clause_ref": {
+            "description": "Clause id in the policy wording, e.g. 'Excl03'",
+            "title": "Clause Ref",
+            "type": "string"
+          },
+          "code": {
+            "$ref": "#/components/schemas/ReasonCode"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "clause_ref",
+          "detail"
+        ],
+        "title": "DecisionReason",
+        "type": "object"
+      },
+      "DocumentOut": {
+        "additionalProperties": false,
+        "properties": {
+          "document_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mime_type": {
+            "title": "Mime Type",
+            "type": "string"
+          },
+          "page_count": {
+            "title": "Page Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "file_name",
+          "document_type",
+          "mime_type",
+          "page_count"
+        ],
+        "title": "DocumentOut",
+        "type": "object"
+      },
+      "DocumentType": {
+        "enum": [
+          "claim_form",
+          "hospital_bill",
+          "discharge_summary"
+        ],
+        "title": "DocumentType",
+        "type": "string"
+      },
+      "ErrorOut": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorOut",
+        "type": "object"
+      },
+      "EvalReport": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "pipeline",
+              "policy",
+              "extraction",
+              "fraud",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "markdown": {
+            "title": "Markdown",
+            "type": "string"
+          },
+          "metrics": {
+            "additionalProperties": true,
+            "title": "Metrics",
+            "type": "object"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "mode",
+          "updated_at",
+          "metrics",
+          "markdown"
+        ],
+        "title": "EvalReport",
+        "type": "object"
+      },
+      "Explanation": {
+        "additionalProperties": false,
+        "properties": {
+          "claimant_message": {
+            "title": "Claimant Message",
+            "type": "string"
+          },
+          "prompt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Id"
+          },
+          "reviewer_summary": {
+            "title": "Reviewer Summary",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "llm",
+              "template"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reviewer_summary",
+          "claimant_message",
+          "source"
+        ],
+        "title": "Explanation",
+        "type": "object"
+      },
+      "Factor": {
+        "additionalProperties": false,
+        "properties": {
+          "feature": {
+            "title": "Feature",
+            "type": "string"
+          },
+          "shap": {
+            "title": "Shap",
+            "type": "number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "feature",
+          "value",
+          "shap",
+          "text"
+        ],
+        "title": "Factor",
+        "type": "object"
+      },
+      "FieldOut": {
+        "additionalProperties": false,
+        "properties": {
+          "band": {
+            "title": "Band",
+            "type": "string"
+          },
+          "bbox": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoundingBox"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "corrected_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrected Value"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "path",
+          "value",
+          "confidence",
+          "band",
+          "bbox"
+        ],
+        "title": "FieldOut",
+        "type": "object"
+      },
+      "Flag": {
+        "additionalProperties": false,
+        "properties": {
+          "clause_id": {
+            "title": "Clause Id",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "pattern": {
+            "$ref": "#/components/schemas/FraudPattern"
+          }
+        },
+        "required": [
+          "pattern",
+          "clause_id",
+          "detail"
+        ],
+        "title": "Flag",
+        "type": "object"
+      },
+      "FraudAssessment": {
+        "additionalProperties": false,
+        "properties": {
+          "band": {
+            "$ref": "#/components/schemas/RiskBand"
+          },
+          "cited_clauses": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cited Clauses",
+            "type": "array"
+          },
+          "claim_id": {
+            "title": "Claim Id",
+            "type": "string"
+          },
+          "factors": {
+            "items": {
+              "$ref": "#/components/schemas/Factor"
+            },
+            "title": "Factors",
+            "type": "array"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/Flag"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "mitigating": {
+            "items": {
+              "$ref": "#/components/schemas/Factor"
+            },
+            "title": "Mitigating",
+            "type": "array"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "score": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "number"
+          },
+          "similar_claims": {
+            "items": {
+              "$ref": "#/components/schemas/Similar"
+            },
+            "title": "Similar Claims",
+            "type": "array"
+          },
+          "threshold": {
+            "title": "Threshold",
+            "type": "number"
+          }
+        },
+        "required": [
+          "claim_id",
+          "score",
+          "band",
+          "model_version",
+          "threshold",
+          "factors",
+          "mitigating",
+          "flags",
+          "similar_claims",
+          "cited_clauses"
+        ],
+        "title": "FraudAssessment",
+        "type": "object"
+      },
+      "FraudPattern": {
+        "enum": [
+          "inflated_bill",
+          "early_policy_claim",
+          "duplicate_bill",
+          "unusual_length_of_stay"
+        ],
+        "title": "FraudPattern",
+        "type": "string"
+      },
+      "GateCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline"
+          },
+          "direction": {
+            "enum": [
+              "min",
+              "max"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "regressed",
+              "missing"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "threshold": {
+            "title": "Threshold",
+            "type": "number"
+          },
+          "tolerance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tolerance"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "label",
+          "metric",
+          "value",
+          "threshold",
+          "direction",
+          "baseline",
+          "tolerance",
+          "status",
+          "note"
+        ],
+        "title": "GateCheck",
+        "type": "object"
+      },
+      "GateReport": {
+        "additionalProperties": false,
+        "description": "The last eval gate run for one profile (offline in CI, or live).",
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "profile": {
+            "title": "Profile",
+            "type": "string"
+          },
+          "suites": {
+            "items": {
+              "$ref": "#/components/schemas/GateSuite"
+            },
+            "title": "Suites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "profile",
+          "description",
+          "passed",
+          "finished_at",
+          "suites"
+        ],
+        "title": "GateReport",
+        "type": "object"
+      },
+      "GateSuite": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/GateCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "exit_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Code"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "report": {
+            "title": "Report",
+            "type": "string"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          }
+        },
+        "required": [
+          "name",
+          "report",
+          "passed",
+          "seconds",
+          "exit_code",
+          "checks"
+        ],
+        "title": "GateSuite",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "LoginRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "LoginRequest",
+        "type": "object"
+      },
+      "NonPayableLine": {
+        "additionalProperties": false,
+        "properties": {
+          "clause_id": {
+            "title": "Clause Id",
+            "type": "string"
+          },
+          "line_index": {
+            "title": "Line Index",
+            "type": "integer"
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line_index",
+          "clause_id",
+          "rationale"
+        ],
+        "title": "NonPayableLine",
+        "type": "object"
+      },
+      "OpsSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "avg_cost_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Cost Inr"
+          },
+          "avg_llm_calls": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Llm Calls"
+          },
+          "avg_processing_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Processing Ms"
+          },
+          "awaiting_review": {
+            "title": "Awaiting Review",
+            "type": "integer"
+          },
+          "by_route": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Route",
+            "type": "object"
+          },
+          "by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Status",
+            "type": "object"
+          },
+          "claims": {
+            "title": "Claims",
+            "type": "integer"
+          },
+          "override_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override Rate"
+          },
+          "sla_breached": {
+            "title": "Sla Breached",
+            "type": "integer"
+          },
+          "straight_through_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Straight Through Rate"
+          }
+        },
+        "required": [
+          "claims",
+          "by_status",
+          "by_route",
+          "straight_through_rate",
+          "awaiting_review",
+          "sla_breached",
+          "override_rate",
+          "avg_cost_inr",
+          "avg_llm_calls",
+          "avg_processing_ms"
+        ],
+        "title": "OpsSummary",
+        "type": "object"
+      },
+      "PolicyAssessment": {
+        "additionalProperties": false,
+        "properties": {
+          "admissible_amount": {
+            "default": "0",
+            "description": "Amount in INR",
+            "title": "Admissible Amount",
+            "type": "string"
+          },
+          "claimed_amount": {
+            "default": "0",
+            "description": "Amount in INR",
+            "title": "Claimed Amount",
+            "type": "string"
+          },
+          "context_clause_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Context Clause Ids",
+            "type": "array"
+          },
+          "cost_inr": {
+            "default": "0",
+            "title": "Cost Inr",
+            "type": "string"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "escalation_reason": {
+            "default": "",
+            "title": "Escalation Reason",
+            "type": "string"
+          },
+          "findings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PolicyFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "judgement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyJudgement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "llm_calls": {
+            "default": 0,
+            "title": "Llm Calls",
+            "type": "integer"
+          },
+          "payable_amount": {
+            "default": "0",
+            "description": "Amount in INR",
+            "title": "Payable Amount",
+            "type": "string"
+          },
+          "prompt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AssessmentStatus"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "PolicyAssessment",
+        "type": "object"
+      },
+      "PolicyFinding": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_deducted": {
+            "anyOf": [
+              {
+                "description": "Amount in INR",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Deducted"
+          },
+          "clause_excerpt": {
+            "title": "Clause Excerpt",
+            "type": "string"
+          },
+          "clause_id": {
+            "title": "Clause Id",
+            "type": "string"
+          },
+          "clause_title": {
+            "title": "Clause Title",
+            "type": "string"
+          },
+          "code": {
+            "$ref": "#/components/schemas/ReasonCode"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "source": {
+            "default": "rule",
+            "enum": [
+              "rule",
+              "llm"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "clause_id",
+          "clause_title",
+          "clause_excerpt",
+          "detail"
+        ],
+        "title": "PolicyFinding",
+        "type": "object"
+      },
+      "PolicyJudgement": {
+        "additionalProperties": false,
+        "description": "What the LLM decides. Everything else (limits, arithmetic, dates) is rules.",
+        "properties": {
+          "is_cataract_treatment": {
+            "title": "Is Cataract Treatment",
+            "type": "boolean"
+          },
+          "non_payable_lines": {
+            "items": {
+              "$ref": "#/components/schemas/NonPayableLine"
+            },
+            "title": "Non Payable Lines",
+            "type": "array"
+          },
+          "specified_disease": {
+            "$ref": "#/components/schemas/SpecifiedDiseaseJudgement"
+          }
+        },
+        "required": [
+          "specified_disease",
+          "is_cataract_treatment",
+          "non_payable_lines"
+        ],
+        "title": "PolicyJudgement",
+        "type": "object"
+      },
+      "QueueItem": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Confidence"
+          },
+          "ai_decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ai_payable_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Payable Amount"
+          },
+          "claim_number": {
+            "title": "Claim Number",
+            "type": "string"
+          },
+          "claimed_amount": {
+            "title": "Claimed Amount",
+            "type": "string"
+          },
+          "cost_inr": {
+            "title": "Cost Inr",
+            "type": "string"
+          },
+          "final_decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "final_payable_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Payable Amount"
+          },
+          "llm_calls": {
+            "title": "Llm Calls",
+            "type": "integer"
+          },
+          "member_id": {
+            "title": "Member Id",
+            "type": "string"
+          },
+          "policy_number": {
+            "title": "Policy Number",
+            "type": "string"
+          },
+          "risk_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Score"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Route"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "route_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Route Reasons",
+            "type": "array"
+          },
+          "sla_breached": {
+            "title": "Sla Breached",
+            "type": "boolean"
+          },
+          "sla_due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sla Due At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ClaimStatus"
+          },
+          "submitted_at": {
+            "format": "date-time",
+            "title": "Submitted At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_number",
+          "status",
+          "policy_number",
+          "member_id",
+          "claimed_amount",
+          "submitted_at",
+          "sla_due_at",
+          "ai_decision",
+          "ai_payable_amount",
+          "ai_confidence",
+          "route",
+          "risk_score",
+          "final_decision",
+          "final_payable_amount",
+          "llm_calls",
+          "cost_inr",
+          "route_reasons",
+          "sla_breached"
+        ],
+        "title": "QueueItem",
+        "type": "object"
+      },
+      "ReasonCode": {
+        "enum": [
+          "copay",
+          "room_rent_limit",
+          "icu_limit",
+          "non_payable_items",
+          "cataract_limit",
+          "sum_insured_limit",
+          "initial_waiting_period",
+          "specific_disease_waiting",
+          "pre_existing_disease_waiting",
+          "policy_not_in_force",
+          "fraud_suspected"
+        ],
+        "title": "ReasonCode",
+        "type": "string"
+      },
+      "ReviewAction": {
+        "enum": [
+          "accept",
+          "override",
+          "request_info"
+        ],
+        "title": "ReviewAction",
+        "type": "string"
+      },
+      "ReviewOut": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "ai_recommendation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "is_override": {
+            "title": "Is Override",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "override_reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override Reason Code"
+          },
+          "payable_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payable Amount"
+          },
+          "reviewer_id": {
+            "format": "uuid",
+            "title": "Reviewer Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reviewer_id",
+          "action",
+          "ai_recommendation",
+          "is_override",
+          "override_reason_code",
+          "note",
+          "payable_amount",
+          "created_at"
+        ],
+        "title": "ReviewOut",
+        "type": "object"
+      },
+      "ReviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ReviewAction"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "payable_amount": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payable Amount"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "ReviewRequest",
+        "type": "object"
+      },
+      "RiskBand": {
+        "enum": [
+          "low",
+          "review",
+          "high"
+        ],
+        "title": "RiskBand",
+        "type": "string"
+      },
+      "Route": {
+        "enum": [
+          "auto_approve",
+          "auto_reject",
+          "human_review"
+        ],
+        "title": "Route",
+        "type": "string"
+      },
+      "Similar": {
+        "additionalProperties": false,
+        "properties": {
+          "claim_id": {
+            "title": "Claim Id",
+            "type": "string"
+          },
+          "similarity": {
+            "title": "Similarity",
+            "type": "number"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_id",
+          "similarity",
+          "summary"
+        ],
+        "title": "Similar",
+        "type": "object"
+      },
+      "SpecifiedDiseaseJudgement": {
+        "additionalProperties": false,
+        "properties": {
+          "clause_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clause Id"
+          },
+          "listed": {
+            "title": "Listed",
+            "type": "boolean"
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string"
+          }
+        },
+        "required": [
+          "listed",
+          "clause_id",
+          "rationale"
+        ],
+        "title": "SpecifiedDiseaseJudgement",
+        "type": "object"
+      },
+      "StepOut": {
+        "additionalProperties": false,
+        "properties": {
+          "cost_inr": {
+            "title": "Cost Inr",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "latency_ms": {
+            "title": "Latency Ms",
+            "type": "integer"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "sequence": {
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StepStatus"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "required": [
+          "id",
+          "run_id",
+          "sequence",
+          "node",
+          "status",
+          "started_at",
+          "latency_ms",
+          "input_tokens",
+          "output_tokens",
+          "cost_inr",
+          "model",
+          "prompt_version",
+          "summary",
+          "error"
+        ],
+        "title": "StepOut",
+        "type": "object"
+      },
+      "StepStatus": {
+        "enum": [
+          "succeeded",
+          "failed",
+          "escalated"
+        ],
+        "title": "StepStatus",
+        "type": "string"
+      },
+      "TokenResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "access_token": {
+            "title": "Access Token",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "token_type": {
+            "const": "bearer",
+            "default": "bearer",
+            "title": "Token Type",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserOut"
+          }
+        },
+        "required": [
+          "access_token",
+          "expires_at",
+          "user"
+        ],
+        "title": "TokenResponse",
+        "type": "object"
+      },
+      "UserOut": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "full_name",
+          "role"
+        ],
+        "title": "UserOut",
+        "type": "object"
+      },
+      "UserRole": {
+        "enum": [
+          "claimant",
+          "reviewer",
+          "admin"
+        ],
+        "title": "UserRole",
+        "type": "string"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Agentic health-insurance claims processing (synthetic data only).",
+    "title": "ClaimPilot API",
+    "version": "0.9.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/auth/login": {
+      "post": {
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Login",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Me",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/claims": {
+      "get": {
+        "operationId": "list_claims",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ClaimStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "route",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Route"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Route"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ClaimSummary"
+                  },
+                  "title": "Response List Claims",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Claims",
+        "tags": [
+          "claims"
+        ]
+      },
+      "post": {
+        "description": "Upload a claim's documents (claim form, hospital bill, discharge summary, in any\norder). Processing starts in the background; follow it on `/claims/{n}/events`.",
+        "operationId": "submit_claim",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_submit_claim"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Submit Claim",
+        "tags": [
+          "claims"
+        ]
+      }
+    },
+    "/api/claims/{claim_number}": {
+      "get": {
+        "operationId": "get_claim",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_number",
+            "required": true,
+            "schema": {
+              "title": "Claim Number",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Claim",
+        "tags": [
+          "claims"
+        ]
+      }
+    },
+    "/api/claims/{claim_number}/audit": {
+      "get": {
+        "operationId": "claim_audit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_number",
+            "required": true,
+            "schema": {
+              "title": "Claim Number",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditTrail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Claim Audit",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/claims/{claim_number}/documents/{document_id}": {
+      "get": {
+        "operationId": "get_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_number",
+            "required": true,
+            "schema": {
+              "title": "Claim Number",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Document",
+        "tags": [
+          "claims"
+        ]
+      }
+    },
+    "/api/claims/{claim_number}/documents/{document_id}/preview": {
+      "get": {
+        "description": "One page of the document as a PNG. Field boxes are normalised to [0, 1], so the\nviewer can draw them over this image at any size.",
+        "operationId": "get_document_preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_number",
+            "required": true,
+            "schema": {
+              "title": "Claim Number",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Zero-based page index",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Zero-based page index",
+              "minimum": 0,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {}
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Document Preview",
+        "tags": [
+          "claims"
+        ]
+      }
+    },
+    "/api/claims/{claim_number}/events": {
+      "get": {
+        "description": "Live progress as server-sent events: one `step` event per finished graph step,\nthen a final `status` event when the claim is decided or waits for a reviewer.\nEarlier steps are replayed first, so connecting late loses nothing.",
+        "operationId": "claim_events",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_number",
+            "required": true,
+            "schema": {
+              "title": "Claim Number",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "properties": {
+                    "data": {
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "$ref": "#/components/schemas/ClaimEvent"
+                      },
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Claim Events",
+        "tags": [
+          "claims"
+        ]
+      }
+    },
+    "/api/claims/{claim_number}/review": {
+      "post": {
+        "description": "Accept the AI recommendation, override it (decision, amount, reason code and a\nnote), or ask the claimant for more information. The claim's graph resumes.",
+        "operationId": "review_claim",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_number",
+            "required": true,
+            "schema": {
+              "title": "Claim Number",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Review Claim",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/evals": {
+      "get": {
+        "description": "The latest evaluation reports (eval/reports), newest first.",
+        "operationId": "eval_reports",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EvalReport"
+                  },
+                  "title": "Response Eval Reports",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Eval Reports",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/evals/gates": {
+      "get": {
+        "description": "The latest eval gate result per profile (eval/reports/gate-*.json).",
+        "operationId": "eval_gates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GateReport"
+                  },
+                  "title": "Response Eval Gates",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Eval Gates",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "description": "Liveness: the process is serving requests.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/my/claims": {
+      "get": {
+        "operationId": "my_claims",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ClaimantClaim"
+                  },
+                  "title": "Response My Claims",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Claims",
+        "tags": [
+          "claims"
+        ]
+      }
+    },
+    "/api/my/claims/{claim_number}": {
+      "get": {
+        "operationId": "my_claim",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_number",
+            "required": true,
+            "schema": {
+              "title": "Claim Number",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimantClaim"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Claim",
+        "tags": [
+          "claims"
+        ]
+      }
+    },
+    "/api/ops/summary": {
+      "get": {
+        "operationId": "ops_summary",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ops Summary",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/ready": {
+      "get": {
+        "description": "Readiness (load balancer health check): the database answers.",
+        "operationId": "ready",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Ready",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ready",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/review-queue": {
+      "get": {
+        "description": "Claims waiting for a person, most urgent (earliest SLA) first.",
+        "operationId": "review_queue",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QueueItem"
+                  },
+                  "title": "Response Review Queue",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Review Queue",
+        "tags": [
+          "review"
+        ]
+      }
+    }
+  }
+}

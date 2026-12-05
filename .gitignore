@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# Secrets: only .env.example is committed
+.env
+.env.*
+!.env.example
+
+# Generated data (reproducible with `make generate`)
+data/synthetic/
+data/uploads/
+mlruns/
+
+# Node / frontend (Phase 7)
+node_modules/
+frontend/dist/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+data/synthetic-sample/
+data/train/
+mlruns/
+mlflow.db
