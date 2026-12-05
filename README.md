@@ -12,12 +12,15 @@ for fraud such as inflated or duplicated bills. ClaimPilot automates the routine
 and hands the hard ones to a reviewer with the evidence laid out: every finding cites
 the exact policy clause and points at the exact spot on the document.
 
-**Status:** Phases 1 to 8 of 9 are done: the agents, the claim graph, the API, the web app and
-the eval gate that every pull request must pass. The AWS deployment comes next. See the [roadmap](#roadmap).
+**Status:** all 9 phases are built: the agents, the claim graph, the API, the web app, the
+eval gate that every pull request must pass, and Terraform plus a deploy workflow for AWS.
+See [results](#results) and [deploying to AWS](#deploying-to-aws).
 
 ![Reviewer workbench: the hospital bill with every extracted field boxed, the AI recommendation with cited clauses, and the fraud screen](docs/screenshots/workbench.png)
 
-## Planned architecture
+## Architecture
+
+The claim graph:
 
 ```mermaid
 flowchart LR
@@ -31,6 +34,28 @@ flowchart LR
     R -->|otherwise| H[Reviewer workbench]
     X & P & F & D & R & H -.-> L[(Immutable audit log)]
 ```
+
+How it runs on AWS (`infra/terraform`):
+
+```mermaid
+flowchart LR
+    B[Browser] -->|HTTPS| CF[CloudFront + WAF]
+    CF -->|/*| W[(S3: web app)]
+    CF -->|/api/*| ALB[Load balancer]
+    ALB --> API[ECS Fargate: API]
+    API -->|enqueue claim| PG[(RDS Postgres 17<br/>pgvector, job queue,<br/>checkpoints, audit log)]
+    WK[ECS Fargate Spot: workers] -->|take job, lease| PG
+    API & WK --> S3[(S3: claim documents)]
+    WK --> LLM[Claude / Groq<br/>PII-masked prompts]
+    SM[Secrets Manager] -.-> API & WK
+```
+
+Uploading a claim only stores the documents and queues a job in Postgres. Workers take
+jobs with `SELECT ... FOR UPDATE SKIP LOCKED` and a lease, so any number of workers can run
+and a worker that dies mid-claim loses nothing: the lease runs out and another worker
+retries the claim from a clean start (30 s, then 2 min; after 3 attempts the claim is
+marked failed in the audit log). Locally, the API runs the workers itself
+(`WORKER_MODE=embedded`).
 
 ## What is in the repository today
 
@@ -56,6 +81,10 @@ flowchart LR
 | `data/claimgen` | Synthetic data generator: 300 claims across 12 scenarios (15% fraud), rendered as PDFs in three hospital layouts plus degraded "scans", with a bounding box for every printed field. |
 | `eval/gate.toml` + `evaluation/gate.py` | Eval gate: runs every eval, checks each metric against a floor or ceiling and against the committed baseline (`eval/baseline`), fails CI on a miss. |
 | `backend/claimpilot/observability` | Langfuse tracing: one trace per claim run, a span per graph node, a generation per LLM call with tokens and cost. Off by default. |
+| `backend/claimpilot/app/jobs.py` + `worker.py` | Postgres job queue (leases, retries with backoff, final failure in the audit log) and the worker process. |
+| `Dockerfile` + `infra/docker` | One production image with four roles: `api`, `worker`, `migrate`, `seed-demo`. Runs as a non-root user. |
+| `infra/terraform` | AWS: VPC, ECS Fargate (API, Spot workers), RDS Postgres 17 + pgvector, S3, CloudFront + WAF, ALB, Secrets Manager, ECR, GitHub OIDC deploy role, budget alert. |
+| `.github/workflows` | CI (lint, types, tests, web, Terraform, image build, eval gate), manual live eval, manual deploy. |
 | `compose.yaml` | Postgres 17 + pgvector, and self-hosted Langfuse for LLM tracing. |
 
 ### The synthetic dataset
@@ -199,6 +228,82 @@ answers from its answer key; the rest is the real pipeline. It refuses to run un
 Reports go to `eval/reports/`. API keys belong only in
 your local `.env`, which git ignores; never in `.env.example`, an issue, or a commit.
 
+## Results
+
+All numbers are on synthetic data (see [limitations](#limitations)) and come from the
+committed reports in `eval/baseline`, which the CI eval gate checks on every pull request.
+
+| What | Result |
+|---|---|
+| Claims sent straight through (no reviewer) | 46% of 100 claims, all 46 decided correctly |
+| Fraud claims paid without a person | 0 of 17; every fraud claim went to a reviewer |
+| Legitimate claims wrongly flagged for fraud | 2.4% |
+| Fraud model (held-out set) | PR-AUC 0.99; precision 95% and recall 93% at the review threshold |
+| Policy decisions and payable amounts (answer-key LLM) | 100% of 255 claims, every finding citing a real clause |
+| Clause retrieval, hybrid (vector + full-text) | recall@5 97.5%, MRR 0.85 (vector alone 0.84, keyword alone 0.86) |
+| Extraction around the model (OCR, masking, boxes) | 97.6% of fields; the misses are all on deliberately unreadable scans, which go to a person |
+| LLM calls per claim | 4.7 on average, 5 at most; no budget breaches |
+| Latency per claim (answer-key LLM) | p50 2.2 s, p95 6.4 s |
+
+The offline numbers use the answer key in place of the LLM, so they measure everything
+*around* the model. Live-model quality is measured separately (`make eval-gate-live`) because
+it costs money and varies between runs.
+
+## Deploying to AWS
+
+Everything is in `infra/terraform` (region `ap-south-1`, Mumbai). Nothing is deployed by CI
+on its own: you create the stack once, then deploy by hand from the Actions tab.
+
+1. **Create the stack** (needs the AWS CLI signed in to your own account, and Terraform):
+   ```bash
+   cd infra/terraform
+   cp terraform.tfvars.example terraform.tfvars   # set budget_email
+   terraform init
+   terraform apply
+   ```
+   The services cannot start until the first image is pushed (step 3), which is expected.
+2. **Connect GitHub to AWS** (no AWS keys go into GitHub). In the repository settings:
+   - Environments: create `production`, limited to the `main` branch.
+   - Actions variables: `AWS_DEPLOY_ROLE_ARN` = `terraform output -raw deploy_role_arn`,
+     `DEPLOY_CONFIG` = `terraform output -json deploy_config`.
+3. **Deploy**: Actions → "Deploy to AWS" → Run workflow (tick "Load demo data" the first
+   time). It builds and pushes the image, runs migrations as a one-off task, rolls out the
+   API and workers, publishes the web app, and checks `/api/ready`.
+4. **Add the LLM keys** from your own terminal (they never go in a file, chat or GitHub):
+   ```bash
+   aws secretsmanager put-secret-value --secret-id claimpilot/anthropic-api-key --secret-string "<key>"
+   aws secretsmanager put-secret-value --secret-id claimpilot/groq-api-key --secret-string "<key>"
+   ```
+   Then redeploy (or force a new deployment) so the tasks pick them up. Until then, claims
+   go to a reviewer because no model can be called.
+5. Open `terraform output app_url` and sign in as `claimant@claimpilot.local`,
+   `reviewer@claimpilot.local` or `admin@claimpilot.local`. Terraform generated their
+   password and keeps it in Secrets Manager:
+   `aws secretsmanager get-secret-value --secret-id claimpilot/demo-password --query SecretString --output text`
+
+**Cost** (on-demand prices for Mumbai, December 2026, estimated):
+
+| Item | Per month |
+|---|---|
+| API task (0.5 vCPU, 1 GB) | ~$19 |
+| Worker task (1 vCPU, 2 GB, Fargate Spot) | ~$12 |
+| Load balancer | ~$20 |
+| RDS `db.t4g.micro` + 20 GB | ~$18 |
+| Public IPv4 addresses (ALB + 2 tasks) | ~$15 |
+| WAF (`enable_waf = false` saves this) | ~$7 |
+| Secrets, logs, S3, ECR, CloudFront | ~$5 |
+| **Total, running all month** | **~$95 (about ₹8,000)** |
+
+LLM calls are extra, about ₹1 to ₹3 per claim with the default models. To save money between
+demos, set `api_count = 0` and `worker_count = 0` (about $50 a month), or remove everything:
+
+```bash
+cd infra/terraform && terraform destroy
+```
+
+`destroy` deletes the database and the document buckets too (synthetic data only), so
+nothing keeps billing.
+
 ## Roadmap
 
 1. ✅ Foundations: scaffold, tooling, compose, schema, synthetic data, DB + audit log
@@ -209,11 +314,11 @@ your local `.env`, which git ignores; never in `.env.example`, an issue, or a co
 6. ✅ FastAPI (REST + SSE), generated TypeScript client
 7. ✅ Frontend: claimant portal, reviewer workbench, ops dashboard, eval center, audit explorer
 8. ✅ Evaluation harness, CI eval gate, Langfuse tracing
-9. AWS deployment and polish
+9. ✅ AWS deployment: job queue with retries, S3 documents, policy ownership, rate limits, container image, Terraform, OIDC deploy workflow
 
 Design decisions and their reasons are logged in [DECISIONS.md](DECISIONS.md).
 
-## Limitations (so far)
+## Limitations
 
 - Synthetic data only, one policy product (Arogya Sanjeevani), English documents.
 - Generator prices are plausible, not actuarial.
@@ -221,7 +326,8 @@ Design decisions and their reasons are logged in [DECISIONS.md](DECISIONS.md).
   masking cannot be verified on them.
 - Fraud patterns are generated, so the fraud model's metrics are optimistic; early-policy
   claims between 60 and 75 days overlap with legitimate ones and are the weakest pattern.
-- Claims are processed by a thread pool inside the API process; a claim whose processing
-  fails is recorded in the audit log and needs an operator (a queue with retries comes with
-  the AWS deployment). Claimants are not yet linked to the policies they hold.
+- Login tokens last 8 hours with no refresh token; signing out does not revoke a token.
+- The API's own rate limits are per process. Behind CloudFront the WAF rate rule is the
+  limit that sees the real client address.
+- No custom domain: the app runs on its CloudFront address.
 - Single-page documents only; multi-page bills are a later extension.

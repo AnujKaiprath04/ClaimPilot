@@ -5,7 +5,7 @@ N ?= 300
 SEED ?= 42
 
 .PHONY: help setup up down db-up db-reset migrate migration db-check lint fmt typecheck \
-        test test-unit cov check generate generate-sample eval-extract eval-extract-offline ingest-policy eval-policy eval-policy-offline train-fraud eval-fraud mlflow-ui eval-pipeline eval-pipeline-offline eval-gate eval-gate-live eval-gate-check eval-baseline api demo seed client web web-install web-test web-build clean
+        test test-unit cov check generate generate-sample eval-extract eval-extract-offline ingest-policy eval-policy eval-policy-offline train-fraud eval-fraud mlflow-ui eval-pipeline eval-pipeline-offline eval-gate eval-gate-live eval-gate-check eval-baseline api demo seed client web web-install web-test web-build worker docker-build docker-smoke tf-fmt tf-validate clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -137,6 +137,25 @@ web-test: ## Web app: type-check and component tests
 
 web-build: ## Production build of the web app into frontend/dist
 	cd frontend && npm run build
+
+# ---------------------------------------------------------------- deployment (Phase 9)
+worker: ## Run claim workers (for WORKER_MODE=external; `make api` then only queues claims)
+	uv run python -m claimpilot.worker
+
+docker-build: ## Build the production image (api / worker / migrate / seed-demo roles)
+	docker build -t claimpilot:local .
+
+docker-smoke: docker-build ## Check the image imports its runtime pieces
+	docker run --rm --entrypoint python claimpilot:local -c \
+		"import claimpilot.app.main, claimpilot.worker, pymupdf, rapidocr, onnxruntime; print('image ok')"
+
+TF := docker run --rm -u $$(id -u) -v $(CURDIR)/infra/terraform:/tf -w /tf hashicorp/terraform:latest
+
+tf-fmt: ## Format the Terraform (uses the terraform Docker image)
+	$(TF) fmt -recursive
+
+tf-validate: ## Validate the Terraform without AWS credentials
+	$(TF) init -backend=false -input=false && $(TF) validate
 
 clean: ## Remove caches and generated data
 	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov data/synthetic data/synthetic-sample

@@ -447,6 +447,10 @@ class ClaimGraph:
                 ),
             )
 
+    def reset(self, claim_id: str) -> None:
+        """Forget a claim's graph state (before re-running a failed attempt from scratch)."""
+        self.checkpointer.delete_thread(claim_id)
+
     def state(self, claim_id: str) -> ClaimState:
         return cast(ClaimState, self.graph.get_state(self.config(claim_id)).values)
 

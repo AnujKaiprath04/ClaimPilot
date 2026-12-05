@@ -32,6 +32,7 @@ dependencies = [
     "python-multipart>=0.0.34",
     "pyjwt>=2.15.1",
     "langfuse>=5.3,<6",
+    "boto3>=1.40",
 ]
 
 [dependency-groups]
@@ -41,6 +42,8 @@ dev = [
     "ruff>=0.8",
     "mypy>=1.13",
     "pre-commit>=4.0",
+    "moto[s3]>=5.1",
+    "boto3-stubs[s3]>=1.44.19",
 ]
 ml = [
     "mlflow>=3.18.0",

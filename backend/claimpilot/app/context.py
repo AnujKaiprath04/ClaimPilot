@@ -15,6 +15,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
+from claimpilot.app.jobs import Worker
+from claimpilot.app.ratelimit import RateLimiter
 from claimpilot.app.security import decode_token
 from claimpilot.app.storage import DocumentStore
 from claimpilot.config import Settings
@@ -29,10 +31,20 @@ class AppContext:
     engine: Engine
     graph: ClaimGraph
     store: DocumentStore
-    executor: Executor
+    executor: Executor | None
+    """Runs a queue pass right after an upload (tests; lower latency). None in AWS,
+    where separate worker processes poll the queue."""
+    worker: Worker | None = None
+    login_limiter: RateLimiter | None = None
+    upload_limiter: RateLimiter | None = None
 
     def session(self) -> AbstractContextManager[Session]:
         return session_scope(self.engine)
+
+    def kick(self) -> None:
+        """Ask for queued jobs to be processed now (if this process runs workers)."""
+        if self.executor is not None and self.worker is not None:
+            self.executor.submit(self.worker.drain)
 
 
 def get_ctx(request: Request) -> AppContext:

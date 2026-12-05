@@ -64,6 +64,13 @@ class ReviewActionType(StrEnum):
     ESCALATE = "escalate"
 
 
+class JobStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+
+
 class StepStatus(StrEnum):
     SUCCEEDED = "succeeded"
     FAILED = "failed"
@@ -121,6 +128,10 @@ class PolicyRecord(TimestampMixin, Base):
     insurer_name: Mapped[str] = mapped_column(String(200))
     holder_name: Mapped[str] = mapped_column(String(200))
     holder_phone: Mapped[str] = mapped_column(String(30), server_default="")
+    owner_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    """The claimant account that holds this policy; only they can claim on it."""
     sum_insured: Mapped[Decimal] = mapped_column(_money())
     inception_date: Mapped[date] = mapped_column(Date)
     period_start: Mapped[date] = mapped_column(Date)
@@ -367,3 +378,33 @@ class BillFingerprint(Base):
     gross_amount: Mapped[Decimal] = mapped_column(_money())
     lines: Mapped[Json]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ClaimJob(Base):
+    """Work queue: one row per claim to process, picked up by the workers.
+
+    Written in the same transaction as the claim, so a claim is never saved
+    without its job (or the other way round). Workers take jobs with
+    `FOR UPDATE SKIP LOCKED`; a job whose worker stopped holding it (crash,
+    deploy) is taken again once its lease runs out.
+    """
+
+    __tablename__ = "claim_jobs"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    claim_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("claims.id", ondelete="CASCADE"), unique=True
+    )
+    status: Mapped[JobStatus] = mapped_column(
+        _enum(JobStatus, "job_status"), server_default=JobStatus.QUEUED.value
+    )
+    attempts: Mapped[int] = mapped_column(Integer, server_default="0")
+    max_attempts: Mapped[int] = mapped_column(Integer, server_default="3")
+    run_after: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    locked_by: Mapped[str | None] = mapped_column(String(100))
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (Index("ix_claim_jobs_ready", "status", "run_after"),)

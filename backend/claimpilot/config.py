@@ -62,6 +62,23 @@ class Settings(BaseSettings):
 
     # Storage
     document_store_dir: str = "data/uploads"
+    document_store_bucket: str | None = None
+    """S3 bucket for uploads (AWS). When set, it is used instead of the folder."""
+    document_store_prefix: str = "documents/"
+    aws_region: str = "ap-south-1"
+
+    # Claim processing (Phase 9)
+    worker_mode: Literal["embedded", "external"] = "embedded"
+    """embedded: the API process runs the workers (local). external: `make worker`
+    processes run separately (AWS), so the API only takes uploads and answers."""
+    job_max_attempts: int = Field(default=3, ge=1, le=10)
+    job_lease_seconds: int = Field(default=900, ge=60)
+    """A running job not finished within this time is assumed lost and taken again."""
+    job_poll_seconds: float = Field(default=1.0, gt=0)
+
+    # Rate limits (per client, per API process; the AWS WAF adds a global limit)
+    login_rate_per_minute: int = Field(default=10, ge=1)
+    upload_rate_per_hour: int = Field(default=30, ge=1)
     eval_reports_dir: str = "eval/reports"
 
     # API (Phase 6)
@@ -95,8 +112,9 @@ class Settings(BaseSettings):
     @field_validator("anthropic_api_key", "groq_api_key", mode="before")
     @classmethod
     def _blank_key_is_none(cls, v: object) -> object:
-        """`KEY=` in .env means "not set", not an empty key."""
-        return None if v in ("", None) else v
+        """`KEY=` in .env, and the "unset" placeholder that Terraform puts in Secrets
+        Manager before the real key is added, both mean "not set"."""
+        return None if v in ("", "unset", None) else v
 
 
 @lru_cache(maxsize=1)

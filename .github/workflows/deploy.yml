@@ -1,0 +1,112 @@
+name: Deploy to AWS
+
+# Manual on purpose: a deploy costs money and needs the Terraform stack to exist.
+# Setup (once, after `terraform apply` in infra/terraform), as repository *variables*
+# (Settings > Secrets and variables > Actions > Variables), no AWS keys needed:
+#   AWS_DEPLOY_ROLE_ARN = terraform output -raw deploy_role_arn
+#   DEPLOY_CONFIG       = terraform output -json deploy_config
+on:
+  workflow_dispatch:
+    inputs:
+      seed_demo:
+        description: Load demo policies, policy wording and demo users after migrating
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # GitHub OIDC token for the AWS role
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    env:
+      CFG: ${{ vars.DEPLOY_CONFIG }}
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read deploy config
+        run: |
+          for k in region ecr_repository cluster api_service worker_service api_family \
+                   worker_family migrate_family subnets security_group web_bucket \
+                   distribution_id migrate_log_group app_url; do
+            v=$(jq -er --arg k "$k" '.[$k]' <<<"$CFG")
+            echo "${k^^}=$v" >> "$GITHUB_ENV"
+          done
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ fromJSON(vars.DEPLOY_CONFIG).region }}
+
+      - uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push image
+        run: |
+          docker build -t "$ECR_REPOSITORY:$TAG" .
+          docker push "$ECR_REPOSITORY:$TAG"
+
+      - name: Register task definitions for this image
+        run: |
+          register() {  # family -> new task definition ARN
+            aws ecs describe-task-definition --task-definition "$1" --query taskDefinition \
+              | jq --arg img "$ECR_REPOSITORY:$TAG" '
+                  .containerDefinitions[0].image = $img
+                  | del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
+                        .compatibilities, .registeredAt, .registeredBy)' > td.json
+            aws ecs register-task-definition --cli-input-json file://td.json \
+              --query taskDefinition.taskDefinitionArn --output text
+          }
+          {
+            echo "API_TD=$(register "$API_FAMILY")"
+            echo "WORKER_TD=$(register "$WORKER_FAMILY")"
+            echo "MIGRATE_TD=$(register "$MIGRATE_FAMILY")"
+          } >> "$GITHUB_ENV"
+
+      - name: Run database migrations
+        run: ./infra/scripts/run-task.sh migrate
+
+      - name: Load demo data
+        if: inputs.seed_demo
+        run: ./infra/scripts/run-task.sh seed-demo
+
+      - name: Roll out api and worker
+        run: |
+          aws ecs update-service --cluster "$CLUSTER" --service "$API_SERVICE" \
+            --task-definition "$API_TD" > /dev/null
+          aws ecs update-service --cluster "$CLUSTER" --service "$WORKER_SERVICE" \
+            --task-definition "$WORKER_TD" > /dev/null
+          aws ecs wait services-stable --cluster "$CLUSTER" \
+            --services "$API_SERVICE" "$WORKER_SERVICE"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build and publish web app
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          # Hashed assets cache for a year; index.html is always revalidated.
+          aws s3 sync dist "s3://$WEB_BUCKET" --delete --exclude index.html \
+            --cache-control "public, max-age=31536000, immutable"
+          aws s3 cp dist/index.html "s3://$WEB_BUCKET/index.html" \
+            --cache-control "no-cache"
+          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" \
+            --paths "/index.html" "/" > /dev/null
+
+      - name: Smoke check
+        run: |
+          curl -fsS --retry 10 --retry-delay 6 --retry-all-errors "$APP_URL/api/ready"
+          curl -fsS "$APP_URL/" | grep -q '<div id="root">'
+          echo "Deployed \`$TAG\` to $APP_URL" >> "$GITHUB_STEP_SUMMARY"

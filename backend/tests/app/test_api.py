@@ -6,19 +6,21 @@ import json
 import uuid
 from collections.abc import Callable, Iterator
 from concurrent.futures import Executor, Future
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine
+from sqlalchemy import Engine, select
 
 from claimgen.dataset import load_claims
 from claimpilot.app.main import build_context, create_app
+from claimpilot.app.ratelimit import RateLimiter
 from claimpilot.app.security import create_token, hash_password, verify_password
 from claimpilot.app.seed import DEMO_USERS, seed_policies, seed_users
 from claimpilot.config import Settings
-from claimpilot.db.models import User, UserRole
+from claimpilot.db.models import Claim, ClaimJob, JobStatus, User, UserRole
 from claimpilot.db.session import session_scope
 from claimpilot.domain import SyntheticClaim
 from claimpilot.evaluation.pipeline import Oracle
@@ -342,23 +344,111 @@ def test_db_duplicate_history(migrated_engine: Engine, env: Any) -> None:
     )
 
 
-def test_processing_failure_ends_the_stream(
-    env: Any, tokens: dict[str, Any], digital_dataset: Path, monkeypatch: pytest.MonkeyPatch
+def test_only_the_policy_holder_can_claim(
+    env: Any, tokens: dict[str, Any], digital_dataset: Path
+) -> None:
+    client, _, claims = env
+    claim = claims[0]
+    other = _login(client, "other@claimpilot.local")
+    r = client.post(
+        "/api/claims",
+        headers=other,
+        files=_files(claim, digital_dataset),
+        data={"policy_number": claim.policy.policy_number, "member_id": claim.member_id},
+    )
+    assert r.status_code == 404  # same answer as a policy that does not exist
+
+
+def test_login_is_rate_limited(env: Any) -> None:
+    client = env[0]
+    ctx = client.app.state.ctx
+    saved, ctx.login_limiter = ctx.login_limiter, RateLimiter(3, 60)
+    try:
+        body = {"email": "reviewer@claimpilot.local", "password": "wrong-password"}
+        codes = [client.post("/api/auth/login", json=body).status_code for _ in range(4)]
+        assert codes == [401, 401, 401, 429]
+    finally:
+        ctx.login_limiter = saved
+
+
+def _retry_now(engine: Engine, number: str) -> None:
+    """Skip the backoff wait: make the claim's queued job ready now."""
+    with session_scope(engine) as s:
+        claim = s.scalars(select(Claim).where(Claim.claim_number == number)).one()
+        job = s.scalars(select(ClaimJob).where(ClaimJob.claim_id == claim.id)).one()
+        job.run_after = datetime.now(UTC) - timedelta(seconds=1)
+
+
+def _job(engine: Engine, number: str) -> ClaimJob:
+    with session_scope(engine) as s:
+        claim = s.scalars(select(Claim).where(Claim.claim_number == number)).one()
+        job = s.scalars(select(ClaimJob).where(ClaimJob.claim_id == claim.id)).one()
+        s.expunge(job)
+        return job
+
+
+def test_processing_failure_is_retried_then_ends_the_stream(
+    env: Any,
+    tokens: dict[str, Any],
+    digital_dataset: Path,
+    migrated_engine: Engine,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client = env[0]
+    ctx = client.app.state.ctx
 
     def broken(*args: object) -> None:
         raise RuntimeError("disk full")
 
-    monkeypatch.setattr(client.app.state.ctx.graph, "start", broken)
+    monkeypatch.setattr(ctx.graph, "start", broken)
     number = _submit(env, tokens, "clean", digital_dataset)
+    job = _job(migrated_engine, number)
+    assert (job.status, job.attempts) == (JobStatus.QUEUED, 1), "first failure waits to retry"
+    assert job.run_after > datetime.now(UTC) and "disk full" in (job.last_error or "")
+    for _ in range(2):
+        _retry_now(migrated_engine, number)
+        ctx.worker.drain()
+    job = _job(migrated_engine, number)
+    assert (job.status, job.attempts) == (JobStatus.FAILED, 3)
+
     with client.stream("GET", f"/api/claims/{number}/events", headers=tokens["claimant"]) as r:
         events = [json.loads(line[6:]) for line in r.iter_lines() if line.startswith("data: ")]
     assert events[-1]["final"] and events[-1]["error"] == "processing failed"
-    assert events[-1]["status"] == "processing"
     audit = client.get(f"/api/claims/{number}/audit", headers=tokens["admin"]).json()
     assert audit["entries"][-1]["event_type"] == "claim.processing_failed"
-    assert "disk full" in audit["entries"][-1]["payload"]["error"]
+    assert audit["entries"][-1]["payload"]["attempts"] == 3
+
+
+def test_a_retry_starts_clean(
+    env: Any,
+    tokens: dict[str, Any],
+    digital_dataset: Path,
+    migrated_engine: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A claim that fails half-way is re-run from scratch: same result, no duplicate rows."""
+    client = env[0]
+    ctx = client.app.state.ctx
+    real_start = ctx.graph.start
+    calls = {"n": 0}
+
+    def flaky(data: Any) -> Any:
+        calls["n"] += 1
+        state = real_start(data)  # runs fully (fields written), then "crashes"
+        if calls["n"] == 1:
+            raise ConnectionError("worker lost the database")
+        return state
+
+    monkeypatch.setattr(ctx.graph, "start", flaky)
+    number = _submit(env, tokens, "clean", digital_dataset)
+    assert _job(migrated_engine, number).status == JobStatus.QUEUED
+    _retry_now(migrated_engine, number)
+    ctx.worker.drain()
+    assert _job(migrated_engine, number).status == JobStatus.DONE
+    detail = client.get(f"/api/claims/{number}", headers=tokens["reviewer"]).json()
+    paths = [(f["document_id"], f["path"]) for f in detail["fields"]]
+    assert paths and len(paths) == len(set(paths)), "fields from the failed attempt were removed"
+    assert detail["status"] in {"approved", "partially_approved", "in_review", "rejected"}
 
 
 def test_preview_and_evals(env: Any, tokens: dict[str, Any], digital_dataset: Path) -> None:

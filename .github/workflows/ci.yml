@@ -44,6 +44,30 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  terraform:
+    name: Terraform (fmt, validate)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
+
+  docker:
+    name: Container image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t claimpilot:ci .
+      - name: Image starts and has its runtime pieces
+        run: |
+          docker run --rm --entrypoint python claimpilot:ci -c \
+            "import claimpilot.app.main, claimpilot.worker, pymupdf, rapidocr, onnxruntime; print('ok')"
+
   eval-gate:
     name: Eval gate (offline, no API keys)
     runs-on: ubuntu-latest

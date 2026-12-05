@@ -1,18 +1,22 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy import func, select
 
 from claimpilot.app.context import Ctx, CurrentUser, DbSession
-from claimpilot.app.schemas import LoginRequest, TokenResponse, UserOut
+from claimpilot.app.schemas import ErrorOut, LoginRequest, TokenResponse, UserOut
 from claimpilot.app.security import create_token, verify_password
 from claimpilot.db.models import User
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/login")
-def login(body: LoginRequest, ctx: Ctx, session: DbSession) -> TokenResponse:
+@router.post("/login", responses={429: {"model": ErrorOut}})
+def login(body: LoginRequest, request: Request, ctx: Ctx, session: DbSession) -> TokenResponse:
+    if ctx.login_limiter is not None:
+        # Per account (password guessing) and per client address (spraying many accounts).
+        ctx.login_limiter.hit(f"email:{body.email.strip().lower()}")
+        ctx.login_limiter.hit(f"ip:{request.client.host if request.client else '?'}")
     user = session.scalars(
         select(User).where(func.lower(User.email) == body.email.strip().lower())
     ).one_or_none()

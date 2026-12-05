@@ -42,10 +42,22 @@ def seed_users(session: Session, password: str) -> int:
     return added
 
 
-def seed_policies(session: Session, data_dir: Path) -> int:
+DEMO_POLICY_HOLDER = "claimant@claimpilot.local"
+
+
+def seed_policies(
+    session: Session, data_dir: Path, holder_email: str | None = DEMO_POLICY_HOLDER
+) -> int:
+    """Load the synthetic policies. In the demo one claimant account holds all of
+    them, so it can file any synthetic claim; only a policy's holder may claim on it."""
+    owner = (
+        session.scalars(select(User.id).where(User.email == holder_email)).first()
+        if holder_email
+        else None
+    )
     policies = {c.policy.policy_number: c.policy for c in load_claims(data_dir)}
     for p in policies.values():
-        values = policy_record(p)
+        values = {**policy_record(p), "owner_user_id": owner}
         stmt = insert(PolicyRecord).values(**values)
         session.execute(
             stmt.on_conflict_do_update(

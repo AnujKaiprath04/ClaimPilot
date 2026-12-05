@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from claimpilot.agents.decision.agent import template_explanation
@@ -25,9 +25,7 @@ from claimpilot.app.schemas import (
     ReviewOut,
     StepOut,
 )
-from claimpilot.audit import AuditEvent, record
 from claimpilot.db.models import (
-    ActorType,
     AgentStep,
     Claim,
     Document,
@@ -86,46 +84,53 @@ def get_claim(session: Session, claim_number: str) -> Claim | None:
     return session.scalars(select(Claim).where(Claim.claim_number == claim_number)).one_or_none()
 
 
-def claim_input(session: Session, claim: Claim) -> ClaimInput:
-    docs = session.scalars(
-        select(Document).where(Document.claim_id == claim.id).order_by(Document.uploaded_at)
-    ).all()
+def documents(session: Session, claim: Claim) -> list[Document]:
+    return list(
+        session.scalars(
+            select(Document).where(Document.claim_id == claim.id).order_by(Document.uploaded_at)
+        )
+    )
+
+
+def claim_input(claim: Claim, local: dict[str, Path], docs: list[Document]) -> ClaimInput:
+    """The graph's input; `local` maps each document's storage URI to a file on disk."""
     return ClaimInput(
         claim_id=claim.claim_number,
         policy=policy_from_record(claim.policy),
         member_id=claim.member_id,
         documents=tuple(
-            DocumentRef(file_name=Path(d.storage_uri).name, path=d.storage_uri) for d in docs
+            DocumentRef(file_name=local[d.storage_uri].name, path=str(local[d.storage_uri]))
+            for d in docs
         ),
     )
 
 
 # ------------------------------------------------------------------ processing
-def process(ctx: AppContext, claim_number: str) -> None:
-    """Run one claim through the graph (in a worker thread)."""
-    try:
+def process(ctx: AppContext, claim_number: str, attempt: int = 1) -> None:
+    """Run one claim through the graph (called by a queue worker). Raises on failure;
+    the worker retries the job and, after the last attempt, records the failure."""
+    if attempt > 1:
+        if ctx.graph.awaiting_review(claim_number):
+            return  # the earlier attempt got as far as the review pause
+        # Start clean: no half-run graph state and no fields from the failed attempt.
+        ctx.graph.reset(claim_number)
+        with ctx.session() as s:
+            claim = get_claim(s, claim_number)
+            if claim is not None:
+                s.execute(delete(ExtractedField).where(ExtractedField.claim_id == claim.id))
+    with ctx.session() as s:
+        claim = get_claim(s, claim_number)
+        if claim is None:
+            raise LookupError(claim_number)
+        claim.status = ClaimStatus.PROCESSING
+        uris = [d.storage_uri for d in documents(s, claim)]
+    with ctx.store.local_copies(uris) as local:
         with ctx.session() as s:
             claim = get_claim(s, claim_number)
             if claim is None:
                 raise LookupError(claim_number)
-            claim.status = ClaimStatus.PROCESSING
-            data = claim_input(s, claim)
-        ctx.graph.start(data)
-    except Exception as e:
-        log.exception("claim %s failed to process", claim_number)
-        with ctx.session() as s:
-            claim = get_claim(s, claim_number)
-            if claim is not None:
-                record(
-                    s,
-                    AuditEvent(
-                        actor_type=ActorType.SYSTEM,
-                        actor_id="worker",
-                        event_type="claim.processing_failed",
-                        claim_id=claim.id,
-                        payload={"error": f"{type(e).__name__}: {e}"[:500]},
-                    ),
-                )
+            data = claim_input(claim, local, documents(s, claim))
+        ctx.graph.start(data)  # holds no database session while the agents work
 
 
 def submit_review(ctx: AppContext, claim_number: str, review: ReviewInput) -> None:

@@ -11,12 +11,12 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import Response
 from fastapi.sse import EventSourceResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from claimpilot.app import service
+from claimpilot.app import jobs, service
 from claimpilot.app.context import STAFF_ROLES, Claimant, Ctx, CurrentUser, DbSession, Staff
 from claimpilot.app.schemas import (
     ClaimantClaim,
@@ -26,7 +26,13 @@ from claimpilot.app.schemas import (
     ClaimSummary,
     ErrorOut,
 )
-from claimpilot.app.storage import UploadRejectedError, check_upload, page_count, preview_png
+from claimpilot.app.storage import (
+    UploadRejectedError,
+    check_upload,
+    page_count,
+    preview_png,
+    sha256,
+)
 from claimpilot.audit import AuditEvent, record
 from claimpilot.db.models import (
     ActorType,
@@ -56,7 +62,7 @@ def _visible(session: Session, user: User, claim_number: str) -> Claim:
 @router.post(
     "/claims",
     status_code=status.HTTP_202_ACCEPTED,
-    responses={400: {"model": ErrorOut}, 404: {"model": ErrorOut}},
+    responses={400: {"model": ErrorOut}, 404: {"model": ErrorOut}, 429: {"model": ErrorOut}},
 )
 async def submit_claim(
     ctx: Ctx,
@@ -70,13 +76,16 @@ async def submit_claim(
     """Upload a claim's documents (claim form, hospital bill, discharge summary, in any
     order). Processing starts in the background; follow it on `/claims/{n}/events`."""
     s = ctx.settings
+    if ctx.upload_limiter is not None:
+        ctx.upload_limiter.hit(f"user:{user.id}")
     if not 1 <= len(files) <= s.max_files_per_claim:
         raise HTTPException(400, f"upload between 1 and {s.max_files_per_claim} files")
     policy = session.scalars(
         select(PolicyRecord).where(PolicyRecord.policy_number == policy_number.strip())
     ).one_or_none()
     members = {m["member_id"] for m in (policy.members["members"] if policy else [])}
-    if policy is None or member_id.strip() not in members:
+    # Not your policy and no such policy look the same, so policy numbers cannot be probed.
+    if policy is None or policy.owner_user_id != user.id or member_id.strip() not in members:
         raise HTTPException(404, "no such policy and member")
     uploads = []
     for f in files:
@@ -86,7 +95,7 @@ async def submit_claim(
         except UploadRejectedError as e:
             raise HTTPException(400, str(e)) from e
         uploads.append((f.filename or f"upload{ext}", ext, mime, data))
-    hashes = [ctx.store.sha256(d) for *_, d in uploads]
+    hashes = [sha256(d) for *_, d in uploads]
     if len(set(hashes)) != len(hashes):
         raise HTTPException(400, "the same file was uploaded twice")
 
@@ -102,12 +111,12 @@ async def submit_claim(
     session.flush()
     for (name, ext, mime, data), sha in zip(uploads, hashes, strict=True):
         doc_id = uuid.uuid4()
-        path = ctx.store.save(claim.claim_number, doc_id, ext, data)
+        uri = ctx.store.save(claim.claim_number, doc_id, ext, data)
         session.add(
             Document(
                 id=doc_id,
                 claim_id=claim.id,
-                storage_uri=str(path),
+                storage_uri=uri,
                 original_filename=Path(name).name[:255],
                 mime_type=mime,
                 sha256=sha,
@@ -124,8 +133,9 @@ async def submit_claim(
             payload={"documents": len(uploads), "sha256": hashes},
         ),
     )
+    jobs.enqueue(session, claim, s.job_max_attempts)
     session.commit()
-    ctx.executor.submit(service.process, ctx, claim.claim_number)
+    ctx.kick()
     return ClaimCreated(
         claim_number=claim.claim_number, status=claim.status, documents=len(uploads)
     )
@@ -174,17 +184,21 @@ def get_claim(claim_number: str, ctx: Ctx, session: DbSession, _: Staff) -> Clai
 
 @router.get(
     "/claims/{claim_number}/documents/{document_id}",
-    response_class=FileResponse,
-    responses=NOT_FOUND,
+    response_class=Response,
+    responses={**NOT_FOUND, 200: {"content": {"application/octet-stream": {}}}},
 )
 def get_document(
-    claim_number: str, document_id: uuid.UUID, session: DbSession, user: CurrentUser
-) -> FileResponse:
+    claim_number: str, document_id: uuid.UUID, ctx: Ctx, session: DbSession, user: CurrentUser
+) -> Response:
     claim = _visible(session, user, claim_number)
     doc = session.get(Document, document_id)
     if doc is None or doc.claim_id != claim.id:
         raise HTTPException(404, "document not found")
-    return FileResponse(doc.storage_uri, media_type=doc.mime_type, filename=doc.original_filename)
+    return Response(
+        ctx.store.read(doc.storage_uri),
+        media_type=doc.mime_type,
+        headers={"Content-Disposition": _attachment(doc.original_filename)},
+    )
 
 
 @router.get(
@@ -192,9 +206,10 @@ def get_document(
     response_class=Response,
     responses={**NOT_FOUND, 200: {"content": {"image/png": {}}}},
 )
-def get_document_preview(
+def get_document_preview(  # noqa: PLR0917 - FastAPI dependencies
     claim_number: str,
     document_id: uuid.UUID,
+    ctx: Ctx,
     session: DbSession,
     user: CurrentUser,
     page: Annotated[int, Query(ge=0, description="Zero-based page index")] = 0,
@@ -206,10 +221,17 @@ def get_document_preview(
     if doc is None or doc.claim_id != claim.id:
         raise HTTPException(404, "document not found")
     try:
-        png = preview_png(doc.storage_uri, doc.mime_type, page)
+        png = preview_png(ctx.store.read(doc.storage_uri), doc.mime_type, page)
     except IndexError:
         raise HTTPException(404, "page not found") from None
     return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
+
+
+def _attachment(file_name: str) -> str:
+    """Content-Disposition for a user-supplied name (RFC 5987, no header injection)."""
+    from urllib.parse import quote  # noqa: PLC0415
+
+    return f"attachment; filename*=UTF-8''{quote(file_name, safe='')}"
 
 
 def _poll(
