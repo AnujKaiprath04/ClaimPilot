@@ -123,7 +123,8 @@ def main(argv: list[str] | None = None) -> int:
     graph = DemoGraph(
         services, make_checkpointer(settings), oracle=oracle, claims=index_documents(args.data_dir)
     )
-    app = create_app(context=build_context(settings, engine=engine, graph=graph))
+    # One worker: the scripted LLM answers one claim at a time.
+    app = create_app(context=build_context(settings, engine=engine, graph=graph), workers=1)
 
     import uvicorn  # noqa: PLC0415
 
