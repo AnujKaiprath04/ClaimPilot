@@ -9,6 +9,9 @@ from typing import Literal
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Environments that may run with the built-in development secrets. CI is one: it is
+# a throwaway test run, and nothing it signs leaves the runner.
+DEV_ENVS = ("local", "test", "ci")
 DEV_JWT_SECRET = "dev-only-change-me-dev-only-change-me"  # noqa: S105 - refused outside dev
 DEV_SEED_PASSWORD = "claimpilot-dev"  # noqa: S105 - documented local demo password
 
@@ -98,10 +101,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _real_secret_outside_dev(self) -> Settings:
-        if (
-            self.app_env not in ("local", "test")
-            and self.jwt_secret.get_secret_value() == DEV_JWT_SECRET
-        ):
+        if self.app_env not in DEV_ENVS and self.jwt_secret.get_secret_value() == DEV_JWT_SECRET:
             raise ValueError("set JWT_SECRET to a long random value outside local development")
         return self
 

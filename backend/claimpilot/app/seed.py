@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from claimpilot.app.security import hash_password
 from claimpilot.app.service import policy_record
-from claimpilot.config import DEV_SEED_PASSWORD, Settings
+from claimpilot.config import DEV_ENVS, DEV_SEED_PASSWORD, Settings
 from claimpilot.db.models import PolicyRecord, User, UserRole
 from claimpilot.db.session import make_engine, session_scope
 from claimpilot.evaluation.extraction import load_claims
@@ -76,7 +76,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     settings = Settings()
     password = settings.seed_password.get_secret_value()
-    if settings.app_env not in ("local", "test") and password == DEV_SEED_PASSWORD:
+    if settings.app_env not in DEV_ENVS and password == DEV_SEED_PASSWORD:
         sys.stderr.write("Set SEED_PASSWORD outside local development.\n")
         return 2
     if not (args.data_dir / "claims.jsonl").is_file():
