@@ -12,10 +12,12 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Any
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Computed,
     Date,
     DateTime,
     Enum,
@@ -31,7 +33,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from claimpilot.domain.claim import ClaimStatus, Decision, Route
@@ -280,19 +282,33 @@ class ReviewAction(Base):
 
 
 class PolicyClause(Base):
-    """A clause of the policy wording. The embedding column arrives in Phase 3."""
+    """A clause of the policy wording, with its embedding and full-text vector."""
 
     __tablename__ = "policy_clauses"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     product_code: Mapped[str] = mapped_column(String(40))
     clause_ref: Mapped[str] = mapped_column(String(40))
+    position: Mapped[int] = mapped_column(Integer, default=0)
     title: Mapped[str] = mapped_column(String(300))
+    section_ref: Mapped[str] = mapped_column(String(40), default="")
     section_path: Mapped[str] = mapped_column(String(300))
+    parent_ref: Mapped[str | None] = mapped_column(String(40))
     text: Mapped[str] = mapped_column(Text)
+    content_sha: Mapped[str | None] = mapped_column(String(64))
+    embedding: Mapped[list[float] | None] = mapped_column(Vector())
+    """Unsized: the dimension depends on `embedding_model`; queries filter by model."""
+    embedding_model: Mapped[str | None] = mapped_column(String(80))
+    search_tsv: Mapped[Any] = mapped_column(
+        TSVECTOR,
+        Computed("to_tsvector('english', coalesce(title, '') || ' ' || text)", persisted=True),
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    __table_args__ = (UniqueConstraint("product_code", "clause_ref", name="product_clause"),)
+    __table_args__ = (
+        UniqueConstraint("product_code", "clause_ref", name="product_clause"),
+        Index("ix_policy_clauses_search_tsv", "search_tsv", postgresql_using="gin"),
+    )
 
 
 class AuditLog(Base):

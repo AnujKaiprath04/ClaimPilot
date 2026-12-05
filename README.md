@@ -41,8 +41,10 @@ flowchart LR
 | `backend/claimpilot/documents` | PDF text layer or OCR (RapidOCR, skew-aware rows), document-type classifier. |
 | `backend/claimpilot/guardrails` | PII masking for text and images (fails closed), per-claim call/token caps, schema-validated LLM calls with 2 retries then escalation. |
 | `backend/claimpilot/agents/extract` | Extraction agent: routes each page to a text or vision model, validates bills add up, locates every value on the page (bounding box) and scores confidence. |
-| `backend/prompts` | Versioned prompt files (`extract/*.v1.md`). |
-| `backend/claimpilot/evaluation` | Extraction eval: field accuracy, box IoU, escalations, cost and latency, live or offline (`--oracle`). |
+| `backend/claimpilot/rag` + `data/policy` | Policy wording split into 66 cited clauses; hybrid retrieval (pgvector + Postgres full-text, rank fusion) with offline embeddings. |
+| `backend/claimpilot/agents/policy` | Policy agent: retrieves the clauses a claim touches, asks the LLM the reading questions, applies limits, deductions and co-pay as rules, and cites a clause for every finding. |
+| `backend/prompts` | Versioned prompt files (`extract/*.v1.md`, `policy/judge.v1.md`). |
+| `backend/claimpilot/evaluation` | Extraction and policy evals (field accuracy, box IoU, decision and payable accuracy, citation checks, retrieval recall, cost, latency), live or offline (`--oracle`). |
 | `data/claimgen` | Synthetic data generator: 300 claims across 12 scenarios (15% fraud), rendered as PDFs in three hospital layouts plus degraded "scans", with a bounding box for every printed field. |
 | `compose.yaml` | Postgres 17 + pgvector, and self-hosted Langfuse for LLM tracing. |
 
@@ -83,14 +85,22 @@ make eval-extract-offline          # no API keys: perfect fake LLM, tests OCR, m
 make eval-extract EVAL_N=20        # live: needs ANTHROPIC_API_KEY / GROQ_API_KEY in your local .env
 ```
 
-Reports go to `eval/reports/extraction-{oracle,live}-n20.{md,json}`. API keys belong only in
+### Policy agent
+
+```bash
+make ingest-policy                 # load the wording into Postgres (after make migrate)
+make eval-policy-offline           # no keys: answer-key LLM + retrieval benchmark
+make eval-policy EVAL_N=50         # live: needs GROQ_API_KEY in your local .env
+```
+
+Reports go to `eval/reports/`. API keys belong only in
 your local `.env`, which git ignores; never in `.env.example`, an issue, or a commit.
 
 ## Roadmap
 
 1. ✅ Foundations: scaffold, tooling, compose, schema, synthetic data, DB + audit log
 2. ✅ Extraction agent (PDF/image parsing, PII masking, schema-validated LLM extraction, field boxes)
-3. Policy RAG agent (clause-level chunking, pgvector retrieval, cited findings)
+3. ✅ Policy RAG agent (clause-level chunking, hybrid pgvector + full-text retrieval, cited findings)
 4. Fraud model (XGBoost + SHAP, tracked in MLflow)
 5. LangGraph orchestration, decision agent, confidence router, budgets
 6. FastAPI (REST + SSE), generated TypeScript client

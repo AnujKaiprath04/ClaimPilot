@@ -5,7 +5,7 @@ N ?= 300
 SEED ?= 42
 
 .PHONY: help setup up down db-up db-reset migrate migration db-check lint fmt typecheck \
-        test test-unit cov check generate generate-sample eval-extract eval-extract-offline clean
+        test test-unit cov check generate generate-sample eval-extract eval-extract-offline ingest-policy eval-policy eval-policy-offline clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -75,6 +75,15 @@ eval-extract: ## Live extraction eval (needs keys in your local .env): make eval
 
 eval-extract-offline: ## Same eval with a perfect fake LLM: tests OCR, masking, boxes. No keys.
 	uv run python -m claimpilot.evaluation.extraction --n $(or $(EVAL_N),20) --oracle
+
+ingest-policy: ## Load the policy wording into Postgres (clauses, embeddings, full-text)
+	uv run python -m claimpilot.rag.ingest
+
+eval-policy: ## Live policy-agent eval (needs GROQ_API_KEY in your local .env): make eval-policy EVAL_N=50
+	uv run python -m claimpilot.evaluation.policy --n $(or $(EVAL_N),50)
+
+eval-policy-offline: ## Policy eval with the answer key as the LLM, plus the retrieval benchmark. No keys.
+	uv run python -m claimpilot.evaluation.policy --n $(or $(EVAL_N),300) --oracle
 
 clean: ## Remove caches and generated data
 	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov data/synthetic data/synthetic-sample

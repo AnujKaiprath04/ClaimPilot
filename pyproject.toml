@@ -22,6 +22,7 @@ dependencies = [
     "onnxruntime>=1.32.0",
     "anthropic>=2.17.0",
     "groq>=1.7.0",
+    "wordllama>=0.4.0.post1",
 ]
 
 [dependency-groups]
@@ -81,7 +82,7 @@ explicit_package_bases = true
 files = ["backend/claimpilot", "data/claimgen", "backend/tests"]
 
 [[tool.mypy.overrides]]
-module = ["reportlab.*", "faker.*", "pgvector.*", "pymupdf.*"]
+module = ["reportlab.*", "faker.*", "pgvector.*", "pymupdf.*", "wordllama.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

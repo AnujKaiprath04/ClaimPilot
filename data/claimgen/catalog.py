@@ -456,15 +456,15 @@ CLAUSES = {
     "room_rent": "C1.i",
     "icu": "C1.ii",
     "cataract": "C3",
-    "copay": "6.4",
+    "copay": "G4",
     "non_payable": "Annexure-I",
     "sum_insured": "C1",
     "ped": "Excl01",
     "specific_waiting": "Excl02",
     "initial_waiting": "Excl03",
-    "not_in_force": "Schedule",
-    "fraud": "GC-Fraud",
+    "not_in_force": "SCH.1",
+    "fraud": "G2",
 }
-"""Clause ids cited by the ground-truth adjudicator. Excl01-03 are IRDAI standard
-exclusion codes; coverage ids are provisional and are reconciled with the
-ingested policy wording in Phase 3."""
+"""Clause ids cited by the ground-truth adjudicator. They are the ids used in
+`data/policy/arogya_sanjeevani_v1.md` (Excl01-03 are the IRDAI standard exclusion
+codes); a test checks every id here exists in the wording."""

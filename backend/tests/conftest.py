@@ -77,3 +77,11 @@ def scanned_dataset(tmp_path_factory: pytest.TempPathFactory) -> Path:
     out = tmp_path_factory.mktemp("scanned")
     generate(GenerationConfig(n=12, seed=4, scan_rate=1.0, low_quality_rate=0.0), out)
     return out
+
+
+@pytest.fixture(scope="session")
+def label_dataset(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """60 claims, labels only (no rendering): every scenario, fast."""
+    out = tmp_path_factory.mktemp("labels")
+    generate(GenerationConfig(n=60, seed=11, render=False), out)
+    return out
